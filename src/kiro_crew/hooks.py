@@ -212,6 +212,7 @@ from kiro_crew.hook_runtime.script_hooks import (  # noqa: F401
     _hook_path,
     _hook_subprocess_env,
     _script_hook_enabled_from,
+    _windows_code_units,
     _windows_command_limit,
     run_script_hook,
 )
