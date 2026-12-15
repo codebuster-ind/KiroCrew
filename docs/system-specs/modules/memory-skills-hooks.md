@@ -11783,6 +11783,9 @@ keyed by `workspaces` and stay open.
 The rest is composed from `src/kiro_crew/context_assembly/`, and every name stays
 importable from `kiro_crew.context`:
 
+The OpenAI-compatible route uses the marker reader to scrub its own caller-supplied
+fences in raw and normalized text before it assembles the prompt.
+
 | Owner | Responsibility; new work of this kind goes here |
 |---|---|
 | `markers.py` | marker and fence neutralization of untrusted text (`_neutralize_structural_markers` and `_member_marker_spans` stay on the facade) |

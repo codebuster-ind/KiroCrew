@@ -318,7 +318,9 @@ dashed turn fences (`--- USER MESSAGE BEGIN/END ---`, `--- CONTEXT ENTRY BEGIN/E
 the turn text and `action_context` keep them, since the OpenAI-compatible endpoint
 and the Slack shortcut handlers put genuine ones there. That endpoint scrubs caller
 content of its own fences and its `[SYSTEM]`, `[Previous user message]` and
-`[Previous assistant response]` labels, so a replayed reply cannot forge one.
+`[Previous assistant response]` labels, so a replayed reply cannot forge one. Its
+fence scrub also reads normalized look-alikes and control-split markers before
+the context builder can fold them into genuine separators.
 The structural set also covers the `[TOOL NAMES]` block's markers: the closer
 anywhere, the opener only where it opens or ends a line, so prose naming "the
 `[TOOL NAMES]` block" mid-line is left alone. The genuine block rides the
