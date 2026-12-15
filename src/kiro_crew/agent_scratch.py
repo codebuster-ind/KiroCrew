@@ -100,7 +100,7 @@ from collections.abc import Iterable, MutableMapping
 from pathlib import Path
 from typing import Literal
 
-from kiro_crew import agent_scratch_users, agent_scratch_worktrees, platform_compat
+from kiro_crew import agent_scratch_users, platform_compat
 from kiro_crew.agent_scratch_tool_caches import rebuilt_output
 from kiro_crew.atomic_write import atomic_write
 from kiro_crew.config.loader import (
@@ -1363,6 +1363,8 @@ def _quarantine(child: Path, now: float, why: str) -> bool:
     repository"``) and when it is deleted from there. The same sweep's
     quarantine pass (:func:`_expire_quarantine`) then strips it, outside the lock.
     """
+    from kiro_crew import agent_scratch_worktrees
+
     holding = quarantine_dir()
     target = holding / f"{time.strftime(_QUARANTINE_STAMP, time.gmtime(now))}-{child.name}"
     try:

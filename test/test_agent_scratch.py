@@ -1622,6 +1622,8 @@ class TestGitTreesAreQuarantined:
     def test_the_move_line_names_the_repair_a_moved_linked_worktree_needs(
         self, scratch_root: Path, upstream: Path, caplog
     ) -> None:
+        from kiro_crew import agent_scratch_worktrees
+
         caplog.set_level("INFO", logger=sc.__name__)
         path, clone = self._local_feature(upstream)
         _git(clone, "worktree", "add", "-q", "-b", "work", str(path / "wt"))
@@ -1631,9 +1633,10 @@ class TestGitTreesAreQuarantined:
         moved = self._moved(path)
         [line] = [r for r in caplog.records if str(moved) in r.getMessage()]
         assert "`git -C <repository> worktree repair <worktree>`" in line.getMessage()
-        with pytest.raises(subprocess.CalledProcessError):
-            _git(moved / "wt", "status")
-        _git(moved / "clone", "worktree", "repair", str(moved / "wt"))
+        if not agent_scratch_worktrees.ANCHORED:
+            with pytest.raises(subprocess.CalledProcessError):
+                _git(moved / "wt", "status")
+            _git(moved / "clone", "worktree", "repair", str(moved / "wt"))
         assert _git(moved / "wt", "log", "-1", "--format=%s") == "feature\n"
 
     def test_a_tree_stays_in_place_when_the_quarantine_cannot_receive_it(
