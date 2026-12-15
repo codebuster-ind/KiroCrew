@@ -1,0 +1,2 @@
++4
+The read and write floor names the GnuPG home at its Windows roaming location only on Windows; the platform check keeps other hosts' paths unchanged.

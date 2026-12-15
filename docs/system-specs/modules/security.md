@@ -3927,6 +3927,10 @@ which layer to look at, loudly.
 
 ### XPIA Hardening (`security/` + `hooks.py`)
 
+On Windows the sensitive-home list also covers the default GnuPG home at
+`AppData/Roaming/gnupg`. The ENFORCED harness credential mask derives it from
+the same list; POSIX hosts keep their existing paths.
+
 The hook-layer half of this section is reached at `hooks.py`, which stays the import
 path and the patch surface; the rules it threads live in the modules of
 `kiro_crew.hook_runtime` (`safe_reads`, `descriptor_identity`, `pinned_writes`,
