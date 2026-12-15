@@ -790,7 +790,7 @@ async def test_the_route_checks_a_learn_add_for_a_reteach(
     store = _seeded(tmp_path)
     state = MagicMock()
     state._background_tasks = set()
-    state._slots = {"dashboard:chat-1": _Slot(chat)}
+    state._slots = {"chat-1": _Slot(chat)}
     state._ws_clients = []
     state.owner_id = ""
     published = {"internal_auth": True} if internal else {}

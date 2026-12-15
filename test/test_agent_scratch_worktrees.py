@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 from git_maintenance_helpers import git_maintenance_off_entries
+from path_identity import lists_worktree
 
 from kiro_crew import agent_scratch as sc
 from kiro_crew import agent_scratch_worktrees as wt
@@ -69,7 +70,10 @@ def test_a_worktree_quarantined_with_its_repository_still_works(
 
     assert _git(moved / "wt", "log", "-1", "--format=%s").strip() == "unpushed"
     listing = _git(moved / "repo", "worktree", "list", "--porcelain")
-    assert "prunable" not in listing and str(path) not in listing
+    assert "prunable" not in listing
+    assert not lists_worktree(listing, path / "repo")
+    assert not lists_worktree(listing, path / "wt")
+    assert lists_worktree(listing, moved / "wt")
 
 
 def _pointers(tree: Path, target: str) -> tuple[Path, Path]:
