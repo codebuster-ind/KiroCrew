@@ -199,7 +199,7 @@ pending card; the CLI prints the sentence, which names `kirocrew config pending`
 without the dashboard, and exits 1 (`cli.main`'s `_exit_on_pending_save`, for every subcommand); the migration write-back each load retries is refused too and logged once per
 pending version (`log_writeback_refused_once`); an app uninstall whose grant would need
 that save is refused by its precondition (`trust_grant_removal_blocked`) before any destructive
-step, as are a trust revoke and turning blanket app trust off (`_preflight_agent_config_mutable`). Restore (`record` / `endorse_installed`) is not an ordinary
+step, as are a trust revoke and turning blanket app trust off (`_preflight_agent_config_mutable`). On Windows the trust writer retries a sharing-window failure reading the overlay and refuses the change if the read still raises `PermissionError`, since a temporarily unreadable overlay can restore a grant after the operation reports success. Restore (`record` / `endorse_installed`) is not an ordinary
 save and is not refused. Apply is validated as that file's normal
 save is: for `config.json` and `config.local.json` that is the publish floor every config
 write lands through (`_refuse_unpublishable`, `_refuse_aws_project_profiles`), whose
