@@ -8672,6 +8672,9 @@ its files untouched keeps its fingerprint and so its old index position until
 the file changes or the catalog is invalidated. A `skill://` mapping
 restricts availability, not eager body delivery. Directory, search, paginated
 list, exact reads and `$full/key` expansion resolve the same project-aware mapping.
+The agent editor resolves workspace-relative mappings against the requesting
+chat's project, or the active project when no chat is named. Saving a managed
+mapping keeps its relative URI so it continues to follow each chat's project.
 Unqualified `$leaf` fallback is permitted only when unique. External mapped files
 use stable `mapped/<path digest>/<leaf>` keys; a mapping cannot re-admit disabled
 apps or bypass the existing project consent boundary.

@@ -1725,6 +1725,8 @@ fence requirement, the JSON-twin precedence, and which backends run the form.
 
 Skill resource mappings define the available set, not startup body injection. Crew
 resolves the winning project/global spec for directory, search, list and exact read.
+The agent editor resolves workspace-relative skill URIs against the chat's project
+and preserves them on save when the corresponding mapping remains selected.
 Native CLI execution uses a managed view without skill resources; the original spec
 remains unchanged and supplies the mapping. Internal `kirocrew-skill-view-` specs
 are omitted from Crew agent discovery, and from the stat-only fingerprints its
