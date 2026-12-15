@@ -126,8 +126,8 @@ async def test_the_persons_lesson_is_not_re_vetted() -> None:
 
 @pytest.mark.asyncio
 async def test_a_closed_app_slot_cannot_inherit_the_persons_grant() -> None:
-    # Session recognition can still accept the persistent transcript after the
-    # dashboard slot has been removed, but its app identity is no longer known.
+    # A persistent transcript can be recognized after its dashboard slot is gone,
+    # while its app identity is unknown.
     with (
         patch.object(cron, "_recognize_session", new=AsyncMock(return_value=None)),
         patch("kiro_crew.dashboard.token_auth_callers._sel_fn"),

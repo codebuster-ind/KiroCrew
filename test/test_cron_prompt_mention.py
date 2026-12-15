@@ -67,12 +67,12 @@ async def test_a_refused_prompt_runs_as_written_and_is_logged(
 ) -> None:
     _resolver(monkeypatch, status, [])
 
-    with caplog.at_level(logging.WARNING):
+    with caplog.at_level(logging.WARNING, logger="kiro_crew.cron"):
         out = await expand_cron_prompt_mention("@x rest", None, job_id="j", job_name="nightly")
 
     assert out == "@x rest"
-    assert "nightly" in caplog.text
-    assert status in caplog.text
+    messages = [record.getMessage() for record in caplog.records if record.name == "kiro_crew.cron"]
+    assert any("nightly" in message and status in message for message in messages)
 
 
 @pytest.mark.asyncio
@@ -81,11 +81,11 @@ async def test_an_unknown_name_is_silent(
 ) -> None:
     _resolver(monkeypatch, "not_found", [])
 
-    with caplog.at_level(logging.WARNING):
+    with caplog.at_level(logging.WARNING, logger="kiro_crew.cron"):
         out = await expand_cron_prompt_mention("@here hi", None, job_id="j", job_name="n")
 
     assert out == "@here hi"
-    assert caplog.text == ""
+    assert not [record for record in caplog.records if record.name == "kiro_crew.cron"]
 
 
 @pytest.mark.asyncio

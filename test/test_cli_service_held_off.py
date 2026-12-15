@@ -19,6 +19,7 @@ from cli_helpers import (  # noqa: F401 -- the autouse fixture registers by impo
 from own_thread_patch_helpers import patch_on_this_thread
 
 from kiro_crew.service.common import Platform, RestartReport, ScopeRestart
+from kiro_crew.testing.ids import UNALLOCATABLE_PID
 
 PORT = 5476
 WHEN_IDLE = f"http://127.0.0.1:{PORT}/api/restart/when-idle"
@@ -58,7 +59,7 @@ def gateway():
         patch("kiro_crew.cli_server.read_local_secret", return_value="s3cret"),
         patch("kiro_crew.cli_server._owner_verified_secret_urlopen", send),
         patch("kiro_crew.cli_server.resolve_client_port", return_value=PORT),
-        patch("kiro_crew.cli_server._recorded_gateway_pid", return_value=1234),
+        patch("kiro_crew.cli_server._recorded_gateway_pid", return_value=UNALLOCATABLE_PID),
     ):
         yield answers, asked
 
@@ -200,7 +201,10 @@ def test_a_stop_with_no_service_and_a_gateway_listener_asks_again(gateway, servi
     answers[WHEN_IDLE] = {"idle": True, "turns": 0, "background": 0}
     with (
         service(Platform.LAUNCHD, running=False),
-        patch("kiro_crew.cli_server.platform_compat.find_listening_pids", return_value=[1234]),
+        patch(
+            "kiro_crew.cli_server.platform_compat.find_listening_pids",
+            return_value=[UNALLOCATABLE_PID],
+        ),
         patch(
             "kiro_crew.cli_server.platform_compat.process_command_line",
             return_value="python3 -m kiro_crew gateway",
@@ -282,11 +286,17 @@ def test_a_restart_with_no_service_still_reaches_the_foreground_stop(gateway, se
         patch("kiro_crew.cli_server._refuse_desktop_supervised", return_value=False),
         patch("kiro_crew.cli_restart_headless.live_gateway_headless", return_value=False),
         patch("kiro_crew.cli_restart_in_place.restart_in_place", return_value=False),
-        patch("kiro_crew.cli_server.platform_compat.find_listening_pids", return_value=[1234]),
+        patch(
+            "kiro_crew.cli_server.platform_compat.find_listening_pids",
+            return_value=[UNALLOCATABLE_PID],
+        ),
         patch("kiro_crew.cli_server._is_kirocrew_process", return_value=True),
         patch("kiro_crew.cli_server._stop") as mock_stop,
         patch("kiro_crew.cli_server._wait_for_pids_exit", return_value=[]),
-        patch("kiro_crew.cli_server._spawn_detached_gateway", return_value=MagicMock(pid=99)),
+        patch(
+            "kiro_crew.cli_server._spawn_detached_gateway",
+            return_value=MagicMock(pid=UNALLOCATABLE_PID),
+        ),
         patch("kiro_crew.cli_server._RESTART_TOKEN_WAIT", 0),
         patch("kiro_crew.cli_server._wait_gateway_ready") as mock_ready,
     ):
