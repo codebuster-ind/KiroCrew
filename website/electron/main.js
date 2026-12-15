@@ -67,6 +67,7 @@ const { initGpuPolicy } = require("./disable-gpu");
 const { applyAuthServerAllowlist } = require("./auth-allowlist");
 const { initGpuCrashFallback } = require("./gpu-crash-fallback");
 const { isRelaunching, watchRelaunch } = require("./relaunch-intent");
+const { createQuitHold } = require("./quit-hold");
 const { cancelPendingTrayHide } = require("./hide-to-tray");
 const { exitImmersiveModes } = require("./blocking-prompt");
 const { createMetricsRecorder } = require("./perf-metrics");
@@ -1102,7 +1103,9 @@ app.whenReady().then(async () => {
   });
 });
 
-app.on("before-quit", () => {
+// The quit waits for the gateway's graceful stop, or on Windows the app's exit
+// kills the gateway mid-shutdown and orphans its children (quit-hold.js).
+app.on("before-quit", createQuitHold({ app, log: glog, isUpdateQuit: () => quittingForUpdate, teardown: () => {
   isQuitting = true;
   shellBundleWatch.stop();
   // Flush the final metrics window before gateway teardown begins.
@@ -1137,11 +1140,11 @@ app.on("before-quit", () => {
   if (desktopSharing) gateway.connectedComputers().stop();
   // A relaunch tells the gateway too, so the chats its stop cuts resume at the
   // next start even when the app comes back on the same build.
-  gateway.stopOnQuit({
+  return gateway.stopOnQuit({
     userStop: !quittingForUpdate && !osSessionEnding && !isRelaunching(),
     restart: isRelaunching(),
   });
-});
+} }));
 
 // Release only the shell summon accelerator. Mochi owns and removes its own
 // shortcuts on the before-quit path above.
