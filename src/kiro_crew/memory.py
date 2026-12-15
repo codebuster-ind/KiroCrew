@@ -40,7 +40,7 @@ from kiro_crew._sqlite_compat import (
 )
 from kiro_crew.config.loader import config_dir
 from kiro_crew.context_assembly.budget import _MEMORY_PROJECTS_CAP
-from kiro_crew.memory_history_stamps import is_history_day_header, is_history_stamp
+from kiro_crew.memory_history_stamps import _stamp_zone, is_history_day_header, is_history_stamp
 from kiro_crew.memory_recall import recall_spellings, recall_terms
 from kiro_crew.memory_startup import require_memory_ready
 from kiro_crew.memory_stores import named_store_operation
@@ -71,7 +71,34 @@ PREFERENCES_FILE = "preferences.md"
 PROJECTS_FILE = "projects.md"
 
 _DEFAULT_PREFERENCES = "# User Preferences\n\n<!-- Learned from conversations -->\n"
+_ADD_PREFERENCE_ATTEMPTS = 5
 _DEFAULT_PROJECTS = "# Active Projects\n\n<!-- Current work context -->\n"
+
+
+def _entry_starts(content: str) -> list[int]:
+    """Offsets of the ``#### HH:MM %Z`` stamp lines ``append_history`` wrote.
+
+    A ``#### Findings`` line inside an entry is body text, not a boundary.
+    A legacy day or a foreign localized zone falls back to the old splitter:
+    returning the whole day as one entry would bypass the history decay bound.
+    """
+    starts: list[int] = []
+    unknown_stamp = False
+    pos = 0
+    for raw_line in content.splitlines(keepends=True):
+        line = raw_line.rstrip("\r\n")
+        if is_history_stamp(line):
+            starts.append(pos)
+        elif _stamp_zone(line) is not None:
+            unknown_stamp = True
+        pos += len(raw_line)
+    if not starts or unknown_stamp:
+        starts = []
+        pos = content.find("####")
+        while pos >= 0:
+            starts.append(pos)
+            pos = content.find("####", pos + len("####"))
+    return starts
 
 
 # Explicit history readers can stat and read many daily files. The assembled
@@ -462,10 +489,23 @@ class MemoryStore:
     @named_store_operation
     def add_preference(self, preference: str) -> None:
         """Append a preference line, avoiding duplicates."""
-        content = self.read_preferences()
-        if preference not in content:
-            content += f"- {preference}\n"
-            self.write_preferences(content)
+        # One line per preference: strip the ends and fold inner line breaks to spaces.
+        preference = " ".join(part.strip() for part in preference.splitlines() if part.strip())
+        if not preference:
+            return
+        line = f"- {preference}"
+        # Compare-and-swap: a writer that lands between our read and write makes the
+        # write return False, and we merge into the new content instead of over it.
+        for _ in range(_ADD_PREFERENCE_ATTEMPTS):
+            # V2 reads keep CRLF but the compare-and-swap reads with universal newlines,
+            # so fold to "\n" here or the baseline never matches.
+            content = self.read_preferences().replace("\r\n", "\n").replace("\r", "\n")
+            if line in (raw.strip() for raw in content.splitlines()):
+                return
+            updated = content if not content or content.endswith("\n") else content + "\n"
+            if self.write_preferences(updated + f"{line}\n", expected_baseline=content):
+                return
+        raise RuntimeError("preferences kept changing; preference not added")
 
     # ── Projects ──
 
@@ -827,18 +867,20 @@ class MemoryStore:
             elif i < 61:
                 parts.append(self._summarize_day(content))
             else:
-                n = content.count("####")
+                n = len(_entry_starts(content))
                 parts.append(f"# {day.strftime('%Y-%m-%d')}\n_{n} conversation(s)_")
         return "\n\n".join(parts)
 
     @staticmethod
     def _summarize_day(content: str) -> str:
         """Extract header + first entry from a daily history file."""
-        sections = content.split("####")
-        header = sections[0].strip()
-        first = sections[1].strip() if len(sections) > 1 else ""
+        starts = _entry_starts(content)
+        if not starts:
+            return content.strip()
+        header = content[: starts[0]].strip()
+        first = content[starts[0] + len("####") : starts[1] if len(starts) > 1 else None].strip()
         result = header + ("\n#### " + first if first else "")
-        n_more = len(sections) - 2
+        n_more = len(starts) - 1
         if n_more > 0:
             result += f"\n_…{n_more} more entries_"
         return result

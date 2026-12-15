@@ -522,6 +522,12 @@ window (`range(lookback_days)`, default 181) and picks a rendering per day by ag
 | 181–364 days | Not read into context | Still on disk as a backup |
 | 365+ days | Deleted from disk by heartbeat prune | Too old to be worth the scan |
 
+Day summaries count timestamp lines as entries, so headings inside an entry do not
+split it. A legacy day or an unrecognized localized timezone uses the earlier
+splitter, keeping the decay bound even when another host wrote the stamps.
+Preference appends compare and swap the whole document and retry overlapping saves;
+semantic prefix searches treat wildcard characters in the prefix literally.
+
 V2 history reads select full daily content from `memory_history`, bounded to the
 newest 366 stored daily entries and 8 MiB per response, with no age cutoff or
 stored-content decay. The facade returns structured entries with logical
