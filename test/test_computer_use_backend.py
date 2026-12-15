@@ -447,11 +447,8 @@ class TestPlatformSelection:
         """The platform BRANCH is centralized: exactly one module may select.
 
         ``backend.py`` owns backend SELECTION and is the only module allowed to read
-        all three flags — it is the exhaustive branch. Every other reader is a local
-        macOS-only bail-out that may read ``IS_MACOS`` and nothing else, because
-        branching on ``IS_WINDOWS``/``IS_LINUX`` outside the selector would be a
-        second, competing selector that a future refactor could make disagree with
-        the first.
+        all three flags — it is the exhaustive branch. Other readers guard one
+        platform's native behavior without selecting a backend.
 
         The permitted bail-outs, each reached WITHOUT going through the selector:
 
@@ -484,6 +481,7 @@ class TestPlatformSelection:
         * ``unix_listener.py`` guards the reads behind that answer, a socket's
           listener through the kernel's socket diagnostics and ``/proc``, and reads
           ``IS_LINUX`` for them: off Linux each answers ``None``, "it cannot be read";
+        * ``service.py`` guards the Linux shared-temp screenshot spool ownership check;
         * ``windows_foreground.py`` guards its one ``user32`` read, the foreground
           window's root, the same way: it answers ``None`` off Windows, which turns
           the take report off;
@@ -549,6 +547,8 @@ class TestPlatformSelection:
             "desktop_peer.py": {"IS_LINUX"},
             # So do the socket diagnostics and /proc reads that find that listener.
             "unix_listener.py": {"IS_LINUX"},
+            # The screenshot spool's shared-temp ownership check is Linux-specific.
+            "service.py": {"IS_LINUX"},
         }
         assert set(readers) <= {"backend.py"} | set(guards), readers
         # The selector must read all three (it is the exhaustive branch).
