@@ -13,6 +13,7 @@ from aiohttp.test_utils import TestClient, TestServer
 from dashboard_owner_helpers import as_owner
 
 from kiro_crew.dashboard.handlers import api_file_watch
+from kiro_crew.dashboard.handlers.files import _read_watch_file
 
 
 def _make_app() -> web.Application:
@@ -49,6 +50,21 @@ def home_patch(tmp_path):
         patch("pathlib.Path.home", return_value=tmp_path),
     ):
         yield tmp_path
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="POSIX FIFO")
+@pytest.mark.timeout(30)
+def test_watch_read_refuses_a_fifo_without_waiting_for_a_writer(tmp_path):
+    path = tmp_path / "watch.fifo"
+    os.mkfifo(path)
+    with pytest.raises(OSError, match="non-regular"):
+        _read_watch_file(str(path), 100)
+
+
+def test_watch_read_keeps_the_regular_file_cap(tmp_path):
+    path = tmp_path / "watch.txt"
+    path.write_text("abcdef", encoding="utf-8")
+    assert _read_watch_file(str(path), 3) == "abc"
 
 
 class TestFileWatch:

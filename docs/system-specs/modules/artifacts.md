@@ -3195,7 +3195,9 @@ surface kept rendering pre-edit content. The frontend closes that gap with
 `api_file_watch` reads only the redacted **first 512,000 characters**: a file
 within that cap emits only when they change, while a file that fills it emits a
 body-less frame on every write, so a rewrite past the cap still reloads (once per
-debounce window). Known limit, inherited from the endpoint: each visible surface (every
+debounce window). On POSIX each read opens nonblocking and checks the opened
+descriptor is a regular file, so a path replaced by a FIFO cannot strand the read
+worker. Known limit, inherited from the endpoint: each visible surface (every
 popout is its own window) opens its own EventSource against an HTTP/1.1 gateway,
 so nothing is watched unless the artifact is actually file-backed and on screen.
 
