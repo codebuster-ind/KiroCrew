@@ -2627,13 +2627,12 @@ without changing the pin and the gate reds with
 
 ### The Windows larger-runner group
 
-Three `runs-on` sites take `kirocrew-runners-windows`, a second group holding one
-Windows definition (`kirocrew-windows-4-core`), through `group:`: `ci.yml`'s
-`pod-boot-windows`, `build.yml`'s `build-windows-installer` and
-`build-ffmpeg-decoder.yml`'s `verify-windows`. Two more reach the same
-definition through its LABEL, the way the three cross-platform matrix jobs above
-do: `build-windows.yml`'s `build-windows` (Build Windows Desktop) and
-`smoke-install-windows` (Smoke-install Windows installer (x64)).
+Five `runs-on` sites take `kirocrew-runners-windows`, a second group holding one
+Windows definition (`kirocrew-windows-4-core`), through its label: `ci.yml`'s
+`pod-boot-windows`, `build.yml`'s `build-windows-installer`,
+`build-ffmpeg-decoder.yml`'s `verify-windows`, and `build-windows.yml`'s
+`build-windows` (Build Windows Desktop) and `smoke-install-windows`
+(Smoke-install Windows installer (x64)).
 
 **Why these and nothing else on Windows.** Every other Windows job either
 already resolves to the CodeBuild fleet through
@@ -2659,21 +2658,16 @@ nightly and release paths and nothing on the pull-request path, where these two
 jobs never run. They move because the goal is to leave no job on a default
 runner, not because a merge gate needed it.
 
-**Those two target the LABEL, not the group.** A site reaches this group through
-`runs-on:` + `group:` when no fork can fire the trigger that runs it, which is
-the form a rename of the definition survives. `build-windows.yml` is
-`workflow_call` and `workflow_dispatch`, and a fork can fire both on its own
-copy, where an organization-scoped runner group does not exist -- the same fork
-reachability that puts the three cross-platform matrix jobs above on a label. A
-`group:` reference there leaves the run queued against a group no runner can
-ever claim, until the 24-hour queue timeout. So each site reads
+**These jobs target the label, not the group.** A fork can fire each workflow
+in its own repository, where the organization-scoped runner group does not
+exist. A `group:` reference there cannot find a runner. Each site reads
 
 ```yaml
 runs-on: ${{ github.repository == 'kirodotdev/KiroCrew' && 'kirocrew-windows-4-core' || 'windows-latest' }}
 ```
 
 which puts this repository on the group and leaves every fork on the shared
-pool. The cost is that a rename of the definition breaks both lines at once,
+pool. The cost is that a rename of the definition breaks those lines at once,
 which a group reference would have survived.
 
 **A fleet exclusion is not a hosted pin.** Both `pod-boot-windows` and
