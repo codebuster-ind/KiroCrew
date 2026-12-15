@@ -3190,6 +3190,10 @@ recursive bind copies the mounts below it, a descriptor keeps naming the mount i
 on), which the real-kernel file checks against the kernel, and the launcher writes a mount
 report to stderr when `KIROCREW_SANDBOX_MOUNT_REPORT=1`, which only those tests set.
 
+On x86_64 the launcher's seccomp filter applies its existing denied-syscall and
+broadcast-signal rules to x32 syscall numbers as well as native numbers; unrelated
+calls and the aarch64 filter retain their existing behavior.
+
 Two renderers read the plan. `sandbox_launcher.render_namespace_launcher` returns the
 source of `sandbox_launcher_program` -- the stdlib-only Linux launcher, a real module
 run as `main(plan, libc=None, argv=None)`, whose child enters the namespaces
