@@ -83,6 +83,10 @@ work gets the same "Work is still running" dialog as every other restart.
 The row appears only in the main window, connected to a gateway this app spawned.
 Undo it with the failure dialog's Start Local Gateway or Settings → Developer.
 
+The next-launch "Run a local gateway" choice is readable and writable only by
+the main window's dashboard, even when it shows a remote crew. Connection windows
+cannot read or change this machine's choice.
+
 The same restart runs on its own in one case: the main window shows the
 gateway's "Dashboard HTML not found" page (an update pruned the files of the
 running install), the gateway is one this app spawned, and the gateway's
