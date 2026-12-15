@@ -975,9 +975,6 @@ class FolderWatcher:
                 if include_extensions is not None and ext not in include_extensions:
                     continue
                 resolved = str(Path(full_path).resolve())
-                # The canonical gate, on the path this worker thread just resolved:
-                # the bounded one refuses a healthy file during a resolver stall,
-                # and step 4 of the scan would then delete its indexed items.
                 if is_sensitive_canonical_path(resolved):
                     continue
                 if confine_to_root and not _within(resolved, root_real):
