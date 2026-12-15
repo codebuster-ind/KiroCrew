@@ -653,7 +653,9 @@ rename-safe membership id, tolerant-loaded for legacy meta.json.
 `~/.kiro/crew/artifact_folders.json` — create/rename/reparent (cycle- and
 depth-guarded, `MAX_FOLDER_DEPTH` 20)/reorder/delete, breadcrumb, item counts,
 and id-or-path resolution with mkdir -p semantics (`resolve_path`, all-or-nothing
-rollback). A folder name may hold `/` (`UI/UX`), and its breadcrumb is the path the
+rollback). Folder saves write the full tree to a temporary file before replacing the
+previous one; a short or failed write leaves the previous tree in place. A folder name
+may hold `/` (`UI/UX`), and its breadcrumb is the path the
 folder list shows: where the name-by-name walk misses before creating anything,
 `resolve_path` carries on from the longest run of leading segments that is a listed
 folder path (compared segment by segment, case-insensitive), and the MCP folder

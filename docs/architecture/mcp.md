@@ -2432,7 +2432,10 @@ field stays boot-only (`RESPONSE_SPILL_THRESHOLD_BYTES`, resolved once at import
 env pin `KIROCREW_MCP_SPILL_THRESHOLD` → config key → built-in 256 KiB), marked
 `restart=True` like the rest of the section. `read_buffer_limit_bytes` is boot-only
 for a second reason as well: it is handed to asyncio readers as `limit=` when they
-are CONSTRUCTED and cannot be changed afterwards. The stub reads no config: the
+are CONSTRUCTED and cannot be changed afterwards. When writing a spilled response
+fails, the broker forwards the original response instead of a marker for a partial
+file, and removes its own partial spill when the file identity still matches.
+The stub reads no config: the
 rewriter resolves the config value (ignoring the environment) and stamps it onto
 each stub's argv as `--read-limit`, and the stub resolves its ceiling as
 `KIROCREW_MCP_READ_LIMIT`, then the flag, then the config key, then the 64 MiB

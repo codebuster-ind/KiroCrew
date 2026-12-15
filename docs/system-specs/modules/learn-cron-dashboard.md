@@ -5958,6 +5958,11 @@ importing at load time only those listed before it and never the facade:
 | `autonudge_service/monitor_records.py` | `add_monitor`, `apply_monitor_probe`, `update_monitor`, `record_monitor_turn_completion` and every other structured-monitor transition |
 | `autonudge_service/store_loader.py` | the loader `_load`, which vets and scrubs every stored row at the trust boundary; the stored judge-field bounds, `ADDRESSING_FIELDS` and its guard, `_repair_number` and `_is_torn_deactivation`; and the scrub helpers every other entrance shares, `scrub_loop_text`, `scrubbed_judge_spec` and `redact_store_value` |
 
+The first AutoNudge store is written and synced under a temporary name before it is
+published, so a failed seed leaves no partial store to block a later start. Composer
+uploads write all bytes or fail; a failed writer removes its own partial file while
+its name still identifies that file, including when the request was cancelled.
+
 Each owner function that takes the service as `self` is a service method, bound on
 `AutoNudgeService` by name in one table, so a patch on the instance reaches every internal
 caller. It annotates `self` as the service so mypy checks its body, and the facade drops
