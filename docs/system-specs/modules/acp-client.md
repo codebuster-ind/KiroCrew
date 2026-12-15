@@ -295,6 +295,9 @@ row names its responsibility, and a new request shape or turn-metadata parser to
 | `acp/_dispatch_parts/permission_requests.py` | a `session/request_permission` as `EVENT_PERMISSION_REQUEST`: option kinds and the least-destructive reject, the gate-extension envelope and the Strands owner classification (`strands_envelope_identity`), MCP identity and approval, KAS consent and `build_permission_event` |
 | `acp/_dispatch_parts/session_update_parser.py` | the `session/update` parser: chunk text and message ids, the `tool_call` and refinement builders, and `parse_session_update` (`spawn_receipts`: True only for a kiro-cli session's own routed frames) |
 
+Tool Search approval binds the inner arguments for either deferred tool-id spelling,
+including `tool::<server>::<tool>`, only when the server and tool match exactly.
+
 `acp/liveness.py`, the per-session liveness oracle, keeps `LivenessOracle`, the
 offloaded-consult guard (`consult_offloaded`, `ConsultFutureHolder`,
 `OFFLOADED_CONSULT_TIMEOUT_SECS`) and the module docstring that carries the platform
