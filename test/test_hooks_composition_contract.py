@@ -211,7 +211,8 @@ _NEW_OWNER_DEFS: dict[str, tuple[str, ...]] = {
         gate_tier_problems
         """.split()),
     "safe_reads": ("screen_windows_linked_ancestors", "_note_validated_read_refusal"),
-    "script_hooks": ("_script_hook_enabled_from", "_hook_path"),
+    "script_hook_config": ("_apply_scope", "_script_hook_enabled_from"),
+    "script_hooks": ("_hook_path",),
     "tool_identity": ("ToolCall",),
     "hook_dispatch": ("hook_tool_input",),
 }

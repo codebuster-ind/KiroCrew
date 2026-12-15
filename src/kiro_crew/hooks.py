@@ -76,6 +76,7 @@ from kiro_crew.hook_runtime import hook_types as _owner_hook_types
 from kiro_crew.hook_runtime import internal_reads as _owner_internal_reads
 from kiro_crew.hook_runtime import pinned_writes as _owner_pinned_writes
 from kiro_crew.hook_runtime import safe_reads as _owner_safe_reads
+from kiro_crew.hook_runtime import script_hook_config as _owner_script_hook_config
 from kiro_crew.hook_runtime import script_hooks as _owner_script_hooks
 from kiro_crew.hook_runtime import script_validation as _owner_script_validation
 from kiro_crew.hook_runtime import search_targets as _owner_search_targets
@@ -205,13 +206,15 @@ from kiro_crew.hook_runtime.safe_reads import (  # noqa: F401
     stat_identity,
     validate_file_path,
 )
+from kiro_crew.hook_runtime.script_hook_config import (  # noqa: F401
+    _apply_scope,
+    _script_hook_enabled_from,
+)
 from kiro_crew.hook_runtime.script_hooks import (  # noqa: F401
     ScriptHookResult,
     ScriptHookStore,
-    _apply_scope,
     _hook_path,
     _hook_subprocess_env,
-    _script_hook_enabled_from,
     _windows_code_units,
     _windows_command_limit,
     run_script_hook,
@@ -1542,6 +1545,7 @@ _facade_compose(
         _owner_internal_reads,
         _owner_pinned_writes,
         _owner_safe_reads,
+        _owner_script_hook_config,
         _owner_script_validation,
         _owner_search_targets,
         _owner_stream_caps,

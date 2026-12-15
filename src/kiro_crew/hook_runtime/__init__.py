@@ -1,7 +1,7 @@
 """Private owners composed by :mod:`kiro_crew.hooks`.
 
 The hook subsystem's rules are split by responsibility across the modules of this
-package, and ``kiro_crew.hooks`` stays their only import path and their only patch
+package, including script-hook configuration in ``script_hook_config``; ``kiro_crew.hooks`` stays their only import path and their only patch
 surface: nothing but the facade imports an owner.
 
 Each owner holds functions moved verbatim from the one-module file (``hook_types``,
