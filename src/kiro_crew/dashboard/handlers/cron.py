@@ -71,6 +71,7 @@ if TYPE_CHECKING:  # every owner-defined name in _EXPORTS, for type checkers and
     from kiro_crew.dashboard.handlers.cron_caller_session import (  # noqa: F401
         _headless_mode_refusal,
         _is_temporary_transcript,
+        _probe_stateless_cron,
         _recognize_session,
     )
     from kiro_crew.dashboard.handlers.cron_jobs import (  # noqa: F401

@@ -130,7 +130,7 @@ async def test_a_closed_app_slot_cannot_inherit_the_persons_grant() -> None:
     # while its app identity is unknown.
     with (
         patch.object(cron, "_recognize_session", new=AsyncMock(return_value=None)),
-        patch("kiro_crew.dashboard.token_auth_callers._sel_fn"),
+        patch("kiro_crew.dashboard.token_auth._sel_fn"),
     ):
         status, body, store = await _post({"X-Session-Key": "dashboard:closed"})
     assert status == 403
