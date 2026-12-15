@@ -146,6 +146,8 @@ class _WindowsOpens:
 class _HandlersPlatformCompat:
     """``platform_compat`` as the file handlers read it, its shared read run on Windows."""
 
+    IS_POSIX = False
+
     def __init__(self, windows: Callable[[], contextlib.AbstractContextManager[None]]) -> None:
         self._windows = windows
 
