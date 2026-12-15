@@ -128,7 +128,9 @@ async function search(text: string) {
 // the real clock.
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
-  Object.values(mockApi).forEach(m => m.mockReset())
+  mockApi.discoverSkills.mockReset()
+  mockApi.previewDiscoveredSkill.mockReset()
+  mockApi.installDiscoveredSkill.mockReset()
   mockApi.discoverSkills.mockResolvedValue({ results: [], providers: ['skillsh'] })
   mockApi.previewDiscoveredSkill.mockResolvedValue({
     name: 'widget-wrangler',
