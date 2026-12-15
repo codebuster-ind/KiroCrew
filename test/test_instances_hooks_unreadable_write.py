@@ -291,15 +291,12 @@ def test_a_reload_that_raises_keeps_the_store_marked_unloaded(tmp_path: Path) ->
     repaired = path.read_bytes()
     path.write_text("[]", encoding="utf-8")
     store = ScriptHookStore(config_dir=tmp_path)
-    real_exists = Path.exists
 
-    def exists(self, *args, **kwargs):
-        if Path(self) == path:
-            raise PermissionError(*_SHARING_VIOLATION)
-        return real_exists(self, *args, **kwargs)
+    def fail_load():
+        raise PermissionError(*_SHARING_VIOLATION)
 
     with pytest.MonkeyPatch.context() as patched:
-        patched.setattr(Path, "exists", exists)
+        patched.setattr(store, "_load", fail_load)
         with pytest.raises(PermissionError):
             store.create(_hook("h3"))
     path.write_bytes(repaired)
