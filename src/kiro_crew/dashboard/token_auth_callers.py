@@ -941,23 +941,28 @@ def refuse_unattributable_caller(
     if caller_names_a_missing_slot(
         getattr(state, "_slots", None), request.headers.get("X-Session-Key", "")
     ):
-        _sel_fn().log_api_access(
-            caller="unattributable",
-            forwarded=is_proxied_request(request),
-            operation=operation,
-            outcome="denied",
-            source="app_isolation",
-            resources=request.path,
-            error="caller names a dashboard slot that is gone",
-        )
-        return web.json_response(
-            {
-                "error": "the calling session is gone, so this write cannot be attributed",
-                "code": "caller_unattributable",
-            },
-            status=403,
-        )
+        return unattributable_caller_response(request, operation)
     return None
+
+
+def unattributable_caller_response(request: web.Request, operation: str) -> web.Response:
+    """Audit and refuse a caller whose ownership could not be proved."""
+    _sel_fn().log_api_access(
+        caller="unattributable",
+        forwarded=is_proxied_request(request),
+        operation=operation,
+        outcome="denied",
+        source="app_isolation",
+        resources=request.path,
+        error="caller names a dashboard slot that is gone",
+    )
+    return web.json_response(
+        {
+            "error": "the calling session is gone, so this write cannot be attributed",
+            "code": "caller_unattributable",
+        },
+        status=403,
+    )
 
 
 def app_owns_transcript(slots: object, request_app: str, history_key: str) -> bool:

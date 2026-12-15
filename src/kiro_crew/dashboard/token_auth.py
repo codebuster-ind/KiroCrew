@@ -1712,6 +1712,7 @@ if TYPE_CHECKING:  # every owner-defined name in _EXPORTS, for type checkers and
         live_dashboard_mode,
         refuse_unattributable_caller,
         request_origin,
+        unattributable_caller_response,
     )
     from kiro_crew.dashboard.token_auth_paths import (  # noqa: F401
         _403_HTML,

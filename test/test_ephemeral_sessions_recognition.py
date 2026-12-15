@@ -22,6 +22,7 @@ from aiohttp.test_utils import TestClient, TestServer
 from ephemeral_sessions_helpers import (
     _make_app,
     _make_state,
+    attest_evicted_turn,
 )
 
 # ── Helpers ──
@@ -97,12 +98,15 @@ class TestSessionSlotRecovery:
         state = _make_state(tmp_path)
         # Slot was evicted — state._slots is empty — but JSONL exists.
         self._write_sessions_jsonl(tmp_path, "1776000000.123456")
+        headers, _provider = attest_evicted_turn(
+            state, tmp_path, monkeypatch, "dashboard:1776000000.123456"
+        )
 
         async with TestClient(TestServer(_make_app(state))) as client:
             resp = await client.post(
                 "/api/lessons",
                 json={"rule": "remember this", "category": "knowledge"},
-                headers={"X-Session-Key": "dashboard:1776000000.123456"},
+                headers=headers,
             )
             assert resp.status == 200
 
@@ -119,12 +123,15 @@ class TestSessionSlotRecovery:
         )
         state = _make_state(tmp_path)
         self._write_sessions_jsonl(tmp_path, "dashboard_chat-1-1776000000")
+        headers, _provider = attest_evicted_turn(
+            state, tmp_path, monkeypatch, "dashboard:chat-1-1776000000"
+        )
 
         async with TestClient(TestServer(_make_app(state))) as client:
             resp = await client.post(
                 "/api/lessons",
                 json={"rule": "remember this", "category": "knowledge"},
-                headers={"X-Session-Key": "dashboard:chat-1-1776000000"},
+                headers=headers,
             )
             assert resp.status == 200
 
@@ -722,12 +729,13 @@ class TestArchivedRestrictedSessionRecovery:
         )
         state = _make_state(tmp_path)
         self._archive(tmp_path, "p1", "persistent")
+        headers, _provider = attest_evicted_turn(state, tmp_path, monkeypatch, "dashboard:p1")
 
         async with TestClient(TestServer(_make_app(state))) as client:
             resp = await client.post(
                 "/api/lessons",
                 json={"rule": "legitimate lesson", "category": "knowledge"},
-                headers={"X-Session-Key": "dashboard:p1"},
+                headers=headers,
             )
             assert resp.status == 200, await resp.text()
 

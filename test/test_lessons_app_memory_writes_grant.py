@@ -16,6 +16,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
+from ephemeral_sessions_helpers import attest_evicted_turn
 from governance_chokepoints_helpers import _isolate  # noqa: F401
 from governance_chokepoints_helpers import _install
 
@@ -72,9 +73,11 @@ def _state() -> MagicMock:
     return state
 
 
-async def _post(headers: dict[str, str]) -> tuple[int, dict, MagicMock]:
+async def _post(
+    headers: dict[str, str], *, state: MagicMock | None = None
+) -> tuple[int, dict, MagicMock]:
     """POST one lesson through the real route; return status, body and the store."""
-    state = _state()
+    state = state if state is not None else _state()
     app = web.Application(middlewares=[_stamp_app])
     app.router.add_post("/api/lessons", cron.api_lessons_create)
     app["state"] = state
@@ -133,6 +136,100 @@ async def test_a_closed_app_slot_cannot_inherit_the_persons_grant() -> None:
         patch("kiro_crew.dashboard.token_auth._sel_fn"),
     ):
         status, body, store = await _post({"X-Session-Key": "dashboard:closed"})
+    assert status == 403
+    assert body["code"] == "caller_unattributable"
+    store.write_lesson.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_evicted_app_turn_still_obeys_its_own_profile(tmp_path, monkeypatch) -> None:
+    state = _state()
+    headers, provider = attest_evicted_turn(
+        state, tmp_path, monkeypatch, "dashboard:closed", app=APP
+    )
+    # The vouch comes from the slot, not this mutable provider label.
+    provider.owning_app = ""
+    with patch.object(cron, "_recognize_session", new=AsyncMock(return_value=None)):
+        status, body, store = await _post(headers, state=state)
+    assert status == 403
+    assert body["code"] == "memory_writes_denied"
+    store.write_lesson.assert_not_called()
+
+
+@pytest.mark.parametrize("fault", ["missing", "wrong", "unsigned", "other-app"])
+@pytest.mark.asyncio
+async def test_evicted_turn_requires_its_own_signed_token(tmp_path, monkeypatch, fault) -> None:
+    from kiro_crew import session_token_sig
+
+    state = _state()
+    headers, _provider = attest_evicted_turn(state, tmp_path, monkeypatch, "dashboard:closed")
+    if fault == "missing":
+        headers.pop("X-Session-Token")
+    elif fault == "wrong":
+        other = "b" * 64
+        session_token_sig.publish_session_token(other, "dashboard:closed")
+        headers["X-Session-Token"] = other
+    elif fault == "unsigned":
+        session_token_sig.retract_session_token(headers["X-Session-Token"])
+    else:
+        headers["X-Test-App"] = APP
+    with patch.object(cron, "_recognize_session", new=AsyncMock(return_value=None)):
+        status, body, store = await _post(headers, state=state)
+    assert status == 403
+    assert body["code"] == "caller_unattributable"
+    store.write_lesson.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_replaced_provider_cannot_reuse_an_old_token(tmp_path, monkeypatch) -> None:
+    state = _state()
+    headers, provider = attest_evicted_turn(state, tmp_path, monkeypatch, "dashboard:closed")
+    provider.client.session_identity_token = "b" * 64
+    with patch.object(cron, "_recognize_session", new=AsyncMock(return_value=None)):
+        status, body, store = await _post(headers, state=state)
+    assert status == 403
+    assert body["code"] == "caller_unattributable"
+    store.write_lesson.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_slot_reappearing_during_verification_is_refused(tmp_path, monkeypatch) -> None:
+    from kiro_crew.dashboard import lesson_recovery
+    from kiro_crew.dashboard.state import _ChatSlot
+
+    state = _state()
+    headers, _provider = attest_evicted_turn(state, tmp_path, monkeypatch, "dashboard:closed")
+    verify = lesson_recovery.verify_session_token
+
+    def revive_slot(token):
+        key = verify(token)
+        state._slots["closed"] = _ChatSlot("closed")
+        return key
+
+    monkeypatch.setattr(lesson_recovery, "verify_session_token", revive_slot)
+    with patch.object(cron, "_recognize_session", new=AsyncMock(return_value=None)):
+        status, body, store = await _post(headers, state=state)
+    assert status == 403
+    assert body["code"] == "caller_unattributable"
+    store.write_lesson.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_replaced_provider_during_verification_is_refused(tmp_path, monkeypatch) -> None:
+    from kiro_crew.dashboard import lesson_recovery
+
+    state = _state()
+    headers, _provider = attest_evicted_turn(state, tmp_path, monkeypatch, "dashboard:closed")
+    verify = lesson_recovery.verify_session_token
+
+    def replace_provider(token):
+        key = verify(token)
+        state.sessions.get_provider.return_value = None
+        return key
+
+    monkeypatch.setattr(lesson_recovery, "verify_session_token", replace_provider)
+    with patch.object(cron, "_recognize_session", new=AsyncMock(return_value=None)):
+        status, body, store = await _post(headers, state=state)
     assert status == 403
     assert body["code"] == "caller_unattributable"
     store.write_lesson.assert_not_called()

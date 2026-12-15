@@ -2784,7 +2784,11 @@ read-your-writes should add it deliberately, with its own tests.
   it later);
   durable memory writes in
   `mcp_core._vet_memory_writes_governance` (at `learn_add`), re-asked with the
-  calling app at `POST /api/lessons` (`cron_lessons.api_lessons_create`); script-hook
+  calling app at `POST /api/lessons` (`cron_lessons.api_lessons_create`). When a
+  dashboard slot is gone, the app is accepted only from the live provider's
+  gateway-recorded owner and its matching signed session token; otherwise the
+  write is refused. See [learn_add Session Authorization](learn-cron-dashboard.md#learn_add-session-authorization);
+  script-hook
   execution in `hooks._script_hooks_capability_denied` (at `run_script_hook`,
   asking `events:<event>` so the row's inner `events` list can name the trigger
   events a hook may fire on; an unnamed list permits every event; then

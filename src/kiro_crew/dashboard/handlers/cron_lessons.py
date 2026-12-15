@@ -363,14 +363,20 @@ async def api_lessons_create(request: web.Request) -> web.Response:
     # already vets, so it is not re-asked. Same posture as the tool's vet: an
     # evaluation error does not refuse, and the decision lands in the SEL trail.
     from kiro_crew.dashboard.token_auth_callers import (
+        caller_names_a_missing_slot,
         effective_request_app,
-        refuse_unattributable_caller,
+        unattributable_caller_response,
     )
     from kiro_crew.platform.governance_profiles import HOST_SESSION_KEY, vet_and_audit
 
-    if (refusal := refuse_unattributable_caller(state, request, "learn_add")) is not None:
-        return refusal
-    request_app = effective_request_app(state, request)
+    if caller_names_a_missing_slot(state._slots, sk):
+        from kiro_crew.dashboard.lesson_recovery import recovered_turn_owner
+
+        request_app = await recovered_turn_owner(state, request, sk)
+        if request_app is None:
+            return unattributable_caller_response(request, "learn_add")
+    else:
+        request_app = effective_request_app(state, request)
     if request_app:
         decision = await asyncio.to_thread(
             functools.partial(

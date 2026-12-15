@@ -17,6 +17,13 @@ may still defer Kiro Crew's own tools ([mcp](../../architecture/mcp.md#what-belo
 While KAS orchestrator memory is enabled, KAS sessions bypass the pool because
 their requested memory mode is fixed when the engine session is created.
 
+After a dashboard turn claims its final provider, `lesson_recovery.record_turn_owner`
+records the live slot's app and the provider's per-session token on that provider.
+This gateway-only proof lasts with the provider and lets `learn_add` attribute an
+attested in-flight request after slot eviction. A conflicting claim makes it
+unusable; no transcript metadata grants the proof. See
+[learn_add Session Authorization](learn-cron-dashboard.md#learn_add-session-authorization).
+
 Successful native ACP resume suppresses replay from both disk and the
 dashboard's live slot window. The runner honors the actual provider client's
 resumed state as well as the SessionManager result. A real cold start uses the
