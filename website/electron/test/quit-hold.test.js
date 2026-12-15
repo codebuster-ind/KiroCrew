@@ -98,5 +98,5 @@ test("main.js holds before-quit for the stop that stopOnQuit returns", () => {
   assert.match(main, /app\.on\("before-quit", createQuitHold\(\{ app, log: glog, isUpdateQuit: \(\) => quittingForUpdate, teardown:/);
   assert.match(main, /return gateway\.stopOnQuit\(/);
   const supervisor = fs.readFileSync(path.join(__dirname, "..", "gateway-supervisor.js"), "utf8");
-  assert.match(supervisor, /return stopGatewayGracefully\(\{ userStop \}\)/);
+  assert.match(supervisor, /return stopGatewayGracefully\(\{ userStop, restart \}\)/);
 });
