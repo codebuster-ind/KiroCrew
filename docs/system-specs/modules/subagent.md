@@ -6543,6 +6543,15 @@ with the convention's signature). The tag is the only file read, without
 following a link and only the signature's bytes. Each move into the quarantine
 and each expiry delete logs a WARNING, the gateway's default level, because
 the line is the user's only notice of the delete date.
+A tree moved into the quarantine (`agent_scratch._quarantine`, one `rename`)
+has its linked git worktrees repointed right after the move
+(`agent_scratch_worktrees.repoint_worktrees`): each `.git` file and
+`worktrees/<id>/gitdir` naming a path in the old tree is rewritten to the new
+one, with no git run. Every step is relative to a directory descriptor opened
+`O_DIRECTORY | O_NOFOLLOW`, so a directory swapped for a link fails to open;
+pointers are read `O_NONBLOCK` and `fstat`-checked, then `renameat`d from an
+`O_EXCL` sibling. Without `dir_fd` (Windows) nothing is rewritten and the
+`git worktree repair` command is logged; a failure leaves that pointer as is.
 
 A user the marker cannot name keeps the tree too. A process that left every
 named group, such as a tool that daemonized out of a runtime (fork, `setsid`,
