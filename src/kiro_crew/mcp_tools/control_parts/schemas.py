@@ -736,6 +736,7 @@ def schemas(*, names_only: bool = False) -> list[dict[str, Any]]:
                         ),
                     },
                     "judge": {
+                        "type": ["object", "boolean"],
                         "description": (
                             "Optional WAKE JUDGE: describe what should wake this "
                             "session; quiet cycles cost no turn. Before each cycle "
@@ -760,44 +761,38 @@ def schemas(*, names_only: bool = False) -> list[dict[str, Any]]:
                             "brief that asks whether the subject needs its owner, and "
                             "these two sentences REPLACE that default with your own. "
                             "Pass `false` to bypass the judge entirely; a `gate=false` "
-                            "loop is never screened, since it acts while its "
-                            "subject is quiet"
+                            "loop is never screened, since its duty is to act while "
+                            "its subject is quiet"
                         ),
-                        "anyOf": [
-                            {
-                                "type": "object",
-                                "properties": {
-                                    "wake_when": {
-                                        "type": "string",
-                                        "description": (
-                                            "What genuinely needs this session's attention, "
-                                            'in one sentence, e.g. "a worker line starts '
-                                            'with RULING or BLOCKED" or "a reviewer asked '
-                                            'for a change"'
-                                        ),
-                                    },
-                                    "quiet_when": {
-                                        "type": "string",
-                                        "description": (
-                                            "What is progress not worth a turn, in one "
-                                            'sentence, e.g. "workers report WORKING with '
-                                            'no new status" or "checks are still running"'
-                                        ),
-                                    },
-                                    "targets": {
-                                        "type": "array",
-                                        "items": {"type": "string"},
-                                        "description": (
-                                            "Optional. What to read evidence from: dashboard "
-                                            "chat keys (`chat-...`) and pull-request URLs. "
-                                            "Omit it and the ones named in `message` are "
-                                            "used, which is usually what you want"
-                                        ),
-                                    },
-                                },
+                        "properties": {
+                            "wake_when": {
+                                "type": "string",
+                                "description": (
+                                    "What genuinely needs this session's attention, "
+                                    'in one sentence, e.g. "a worker line starts '
+                                    'with RULING or BLOCKED" or "a reviewer asked '
+                                    'for a change"'
+                                ),
                             },
-                            {"type": "boolean"},
-                        ],
+                            "quiet_when": {
+                                "type": "string",
+                                "description": (
+                                    "What is progress not worth a turn, in one "
+                                    'sentence, e.g. "workers report WORKING with '
+                                    'no new status" or "checks are still running"'
+                                ),
+                            },
+                            "targets": {
+                                "type": "array",
+                                "items": {"type": "string"},
+                                "description": (
+                                    "Optional. What to read evidence from: dashboard "
+                                    "chat keys (`chat-...`) and pull-request URLs. "
+                                    "Omit it and the ones named in `message` are "
+                                    "used, which is usually what you want"
+                                ),
+                            },
+                        },
                     },
                     "watch": {
                         "type": "string",
@@ -941,6 +936,7 @@ def schemas(*, names_only: bool = False) -> list[dict[str, Any]]:
                         ),
                     },
                     "judge": {
+                        "type": ["object", "boolean"],
                         "description": (
                             "Revise the WAKE JUDGE on this loop, or arm one on a loop "
                             "that has none. Pass the two sentences again to replace "
@@ -957,36 +953,30 @@ def schemas(*, names_only: bool = False) -> list[dict[str, Any]]:
                             "the quiet-cycle count and the read positions, because "
                             "both describe the brief you are replacing"
                         ),
-                        "anyOf": [
-                            {
-                                "type": "object",
-                                "properties": {
-                                    "wake_when": {
-                                        "type": "string",
-                                        "description": (
-                                            "What genuinely needs this session's attention, "
-                                            "in one sentence"
-                                        ),
-                                    },
-                                    "quiet_when": {
-                                        "type": "string",
-                                        "description": (
-                                            "What is progress not worth a turn, in one " "sentence"
-                                        ),
-                                    },
-                                    "targets": {
-                                        "type": "array",
-                                        "items": {"type": "string"},
-                                        "description": (
-                                            "Optional. What to read evidence from: dashboard "
-                                            "chat keys (`chat-...`) and pull-request URLs. "
-                                            "Omit it and the ones named in `message` are used"
-                                        ),
-                                    },
-                                },
+                        "properties": {
+                            "wake_when": {
+                                "type": "string",
+                                "description": (
+                                    "What genuinely needs this session's attention, "
+                                    "in one sentence"
+                                ),
                             },
-                            {"type": "boolean"},
-                        ],
+                            "quiet_when": {
+                                "type": "string",
+                                "description": (
+                                    "What is progress not worth a turn, in one " "sentence"
+                                ),
+                            },
+                            "targets": {
+                                "type": "array",
+                                "items": {"type": "string"},
+                                "description": (
+                                    "Optional. What to read evidence from: dashboard "
+                                    "chat keys (`chat-...`) and pull-request URLs. "
+                                    "Omit it and the ones named in `message` are used"
+                                ),
+                            },
+                        },
                     },
                     "watch": {
                         "type": "string",

@@ -419,26 +419,24 @@ def schemas(*, names_only: bool = False) -> list[dict[str, Any]]:
                     "tasks": {
                         "type": "array",
                         "items": {
-                            "anyOf": [
-                                {"type": "string", "maxLength": MAX_LONG_STRING},
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "task": {
-                                            "type": "string",
-                                            "maxLength": MAX_LONG_STRING,
-                                            "description": "The task brief." + _BRIEF_LIMIT,
-                                        },
-                                        "model": {"type": "string"},
-                                        "reasoning_effort": {"type": "string"},
-                                        "backend": {"type": "string"},
-                                        "label": {"type": "string"},
-                                        "light": {"type": "boolean"},
-                                    },
-                                    "required": ["task"],
-                                    "additionalProperties": False,
+                            "type": ["string", "object"],
+                            # maxLength binds the string arm only; the object arm's
+                            # bound is on its task property.
+                            "maxLength": MAX_LONG_STRING,
+                            "properties": {
+                                "task": {
+                                    "type": "string",
+                                    "maxLength": MAX_LONG_STRING,
+                                    "description": "The task brief." + _BRIEF_LIMIT,
                                 },
-                            ],
+                                "model": {"type": "string"},
+                                "reasoning_effort": {"type": "string"},
+                                "backend": {"type": "string"},
+                                "label": {"type": "string"},
+                                "light": {"type": "boolean"},
+                            },
+                            "required": ["task"],
+                            "additionalProperties": False,
                         },
                         "description": (
                             "Multiple tasks to run in parallel as one wave. Each entry is a "

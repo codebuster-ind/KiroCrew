@@ -197,9 +197,9 @@ def _list_tools() -> list[dict[str, Any]]:
                     },
                     "approval_mode": {
                         "type": "string",
-                        "enum": ["off", "auto"],
+                        "enum": ["", "auto"],
                         "description": "Tool approval mode for this job. "
-                        "'off' or omitted uses default hook-based approval. "
+                        "Empty or omitted uses default hook-based approval. "
                         "'auto' (auto-approve all tools) is refused here: only the "
                         "owner can turn it on, on the Schedule page.",
                     },
@@ -393,10 +393,9 @@ def _list_tools() -> list[dict[str, Any]]:
                     },
                     "approval_mode": {
                         "type": "string",
-                        "enum": ["off", "auto"],
-                        "description": "New tool approval mode. 'off' turns auto-approve "
-                        "off; 'auto' is refused here (owner-only, Schedule page). "
-                        "Omit to leave it unchanged.",
+                        "enum": ["", "auto"],
+                        "description": "New tool approval mode. '' turns auto-approve "
+                        "off; 'auto' is refused here (owner-only, Schedule page).",
                     },
                     "silent": {"type": "boolean", "description": "Whether the job runs silently"},
                     "skip_dates": {
