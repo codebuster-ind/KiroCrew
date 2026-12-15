@@ -19,6 +19,7 @@ from aiohttp.multipart import BodyPartReader
 from kiro_crew import pinned_fs, platform_compat
 from kiro_crew.config.paths import kiro_agents_dir
 from kiro_crew.dashboard import part_stream
+from kiro_crew.dashboard.chat_utils import drained_to_thread
 from kiro_crew.dashboard.folder_portability import live_folder_merge
 from kiro_crew.dashboard.handlers._shared import open_multipart, require_owner_dashboard_request
 from kiro_crew.dashboard.side_readonly_spec import _home_relative
@@ -38,6 +39,23 @@ from kiro_crew.snapshot import NamedStoresInUse, SourceComponentUnsound
 from kiro_crew.staging import IMPORT_STAGING_DIRNAME, staging_dir
 
 logger = logging.getLogger(__name__)
+
+_active_imports: int = 0
+
+
+def active_import_count() -> int:
+    """Return the number of dashboard portability imports currently running."""
+    return _active_imports
+
+
+async def _apply_tracked_import(fn, /, *args, **kwargs):
+    """Keep the import counted until its worker has actually finished."""
+    global _active_imports
+    _active_imports += 1
+    try:
+        return await drained_to_thread(functools.partial(fn, *args, **kwargs))
+    finally:
+        _active_imports -= 1
 
 #: Pieces buffered between the (threaded) zip builder and the async response write
 #: loop. With the per-piece byte cap below, depth x cap bounds the bytes the queue
@@ -622,7 +640,7 @@ async def api_portability_import(request: web.Request) -> web.Response:
         # The running gateway's notification-settings store, so restored mutes apply at
         # once instead of being written back over by its in-memory copy.
         channel_settings = getattr(request.app.get("state"), "notification_channel_settings", None)
-        summary = await asyncio.to_thread(
+        summary = await _apply_tracked_import(
             apply_import_zip,
             zip_path,
             mode,

@@ -36,6 +36,42 @@ def _handler_module():
     return importlib.import_module("kiro_crew.dashboard.handlers.portability")
 
 
+@pytest.mark.asyncio
+async def test_cancelled_import_stays_counted_until_its_worker_finishes(monkeypatch):
+    module = _handler_module()
+    monkeypatch.setattr(module, "_active_imports", 0)
+    loop = asyncio.get_running_loop()
+    started = asyncio.Event()
+    release = threading.Event()
+
+    def apply():
+        loop.call_soon_threadsafe(started.set)
+        assert release.wait(60), "import worker was not released"
+
+    task = asyncio.create_task(module._apply_tracked_import(apply))
+    try:
+        await await_until(started, what="import worker start")
+        assert module.active_import_count() == 1
+        task.cancel()
+        turn = asyncio.Event()
+        loop.call_soon(turn.set)
+        await await_until(turn, what="cancellation delivery")
+        assert not task.done()
+        assert module.active_import_count() == 1
+        release.set()
+        with pytest.raises(asyncio.CancelledError):
+            await await_until(task, what="cancelled import drain")
+        assert module.active_import_count() == 0
+    finally:
+        release.set()
+        if not task.done():
+            task.cancel()
+            try:
+                await await_until(task, what="import cleanup")
+            except asyncio.CancelledError:
+                pass
+
+
 class _OwnerState:
     """The one gateway-state field the shared owner gate reads."""
 

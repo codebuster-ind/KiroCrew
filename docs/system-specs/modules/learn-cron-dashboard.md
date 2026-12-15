@@ -375,6 +375,11 @@ route, listener, provider, or data destination is involved.
 
 ## Gateway restart
 
+A dashboard portability import counts as background work from the start of its
+apply until the worker finishes. If its request is cancelled, the handler drains
+the worker before releasing that count and its staging files. The unforced
+restart census includes these imports.
+
 The dashboard restart endpoint (`POST /api/restart`, the Restart buttons) runs
 `handlers/updates_apply.py::_restart_gateway`; no update apply does. So does the
 CLI's in-place restart of a supervised gateway, through the restart mode of
