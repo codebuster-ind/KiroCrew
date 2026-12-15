@@ -35,7 +35,6 @@ if TYPE_CHECKING:
         _probe_busy_response,
         _probe_request_path,
         _project_relative_stall_path,
-        _read_watch_file,
         _resolve_project_relative,
         _run_path_probe,
         _sel,

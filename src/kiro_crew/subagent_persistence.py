@@ -24,7 +24,7 @@ import weakref
 from collections.abc import Collection
 from enum import Enum
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable, NamedTuple, Protocol
+from typing import TYPE_CHECKING, Callable, NamedTuple, Protocol, cast
 
 import kiro_crew._facade_mirror as _facade_mirror
 from kiro_crew import platform_compat, released_sessions, sandbox_launch_mark
@@ -750,8 +750,8 @@ def _same_session_store(left: object, right: object) -> bool:
     """Unknown stores hold by id; compare Codex homes by their current location."""
     if left is None or right is None:
         return True
-    left_provider, left_home = left  # type: ignore[misc]
-    right_provider, right_home = right  # type: ignore[misc]
+    left_provider, left_home = cast(tuple[str, str], left)
+    right_provider, right_home = cast(tuple[str, str], right)
     if left_provider != right_provider:
         return False
     if not is_codex_provider_label(left_provider):
