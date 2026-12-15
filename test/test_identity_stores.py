@@ -9,6 +9,8 @@ over these projections; their own behaviour is pinned in their own suites.
 
 from __future__ import annotations
 
+import os
+import sys
 from pathlib import Path
 
 import pytest
@@ -105,6 +107,50 @@ class TestGoldenFencedDirs:
             "AppData/Roaming/kiro-cli",
             "AppData/Roaming/amazon-q",
         )
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="Linux XDG identity store")
+class TestFloorFollowsXdgDataHome:
+    def test_relocated_store_is_refused_and_never_trusted(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        """kiro-cli keeps its store under ``$XDG_DATA_HOME`` when that is set; the
+        floor refuses it there as at the default, and no trusted list names it."""
+        from kiro_crew import security
+        from kiro_crew.security import paths
+
+        home = tmp_path / "home"
+        data = tmp_path / "data"
+        home.mkdir()
+        data.mkdir()
+        monkeypatch.setenv("HOME", str(home))
+        monkeypatch.setenv("USERPROFILE", str(home))
+        monkeypatch.setenv("XDG_DATA_HOME", str(data))
+        security._home_targets_cache.clear()
+        try:
+            for product in ("kiro-cli", "amazon-q"):
+                for suffix in ("", "-wal", "-shm", "-journal"):
+                    target = str(data / product / f"data.sqlite3{suffix}")
+                    assert paths.sensitive_path_refusal(target), target
+                    assert paths.sensitive_write_path_refusal(target), target
+            masked = paths.sandbox_credential_targets()
+            assert os.path.join(os.path.realpath(data), "kiro-cli") in masked
+            trusted = sqlite_dbs(Trust.TRUSTED) + sqlite_dbs(Trust.OTHER)
+            assert trusted and all(home in db.parents for db in trusted)
+        finally:
+            security._home_targets_cache.clear()
+
+
+@pytest.mark.skipif(sys.platform == "linux", reason="non-Linux scope")
+def test_xdg_override_does_not_add_identity_store_fences_off_linux(monkeypatch, tmp_path):
+    from kiro_crew import security
+
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
+    security._home_targets_cache.clear()
+    try:
+        assert not security.is_sensitive_path(str(tmp_path / "kiro-cli" / "data.sqlite3"))
+    finally:
+        security._home_targets_cache.clear()
 
 
 class TestGoldenSqliteTuples:
