@@ -766,6 +766,10 @@ The downstream `_is_restricted_session` check can still reject the call with HTT
 
 ## Cron Service (`cron.py`)
 
+An agent cron expands a leading prompt mention through the chat resolver, using
+the run's project directory for each sequence step. Unknown or refused mentions
+run as written; skill matching uses the job's original text.
+
 **Module map.** `cron.py` defines `CronService` and is the cron subsystem's import and patch surface; the owners the service composes live in `src/kiro_crew/cron_service/`, each importing, at import time, only the ones listed above it:
 
 | Owner | Owns |
