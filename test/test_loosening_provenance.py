@@ -23,9 +23,9 @@ import threading
 from pathlib import Path
 
 import pytest
+from own_thread_patch_helpers import patch_on_this_thread
 
 from conftest import requires_symlinks
-from own_thread_patch_helpers import patch_on_this_thread
 from kiro_crew.config import loosening_provenance as lp
 from kiro_crew.config.paths import config_dir
 
@@ -106,6 +106,7 @@ def test_a_record_on_an_event_loop_thread_never_syncs() -> None:
 
     lp.record("config.json", _config(sandbox="strict"))  # directories exist first
     synced: list[int] = []
+
     async def _on_loop() -> None:
         lp.record("config.json", _config(sandbox="off"))
 

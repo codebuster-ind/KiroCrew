@@ -224,8 +224,7 @@ class TestRecentHistoryDecay:
         self._write_day(
             tmp_path / "memory" / "history",
             20,
-            f"# mid\n#### 09:00 {first_zone}\nfirst\n"
-            "#### 10:00 Hora estándar austral\nsecond\n",
+            f"# mid\n#### 09:00 {first_zone}\nfirst\n" "#### 10:00 Hora estándar austral\nsecond\n",
         )
         out = store.read_recent_history(days=7)
         assert "first" in out and "second" not in out

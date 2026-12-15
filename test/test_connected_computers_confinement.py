@@ -74,8 +74,15 @@ async def test_root_check_runs_first_shebangless_path_candidate(tmp_path):
         program.chmod(0o700)
     info = tmp_path.stat()
     proc = await asyncio.create_subprocess_exec(
-        sys.executable, "-I", "-S", "-c", confinement._SAME_ROOT,
-        str(tmp_path), str(info.st_dev), str(info.st_ino), "probe",
+        sys.executable,
+        "-I",
+        "-S",
+        "-c",
+        confinement._SAME_ROOT,
+        str(tmp_path),
+        str(info.st_dev),
+        str(info.st_ino),
+        "probe",
         env={"PATH": os.pathsep.join((str(first), str(second)))},
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,

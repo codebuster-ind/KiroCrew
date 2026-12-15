@@ -221,7 +221,9 @@ async def _recognize_session(
             if sk.startswith("cron:") and ":" in slot_name:
                 exists, persisted_mode = await asyncio.to_thread(_probe_stateless_cron, slot_name)
             else:
-                exists, persisted_mode = await asyncio.to_thread(_probe_persisted_session, slot_name)
+                exists, persisted_mode = await asyncio.to_thread(
+                    _probe_persisted_session, slot_name
+                )
         if not exists:
             # Slot may have been evicted from memory (idle sweep,
             # gateway restart) while the MCP subprocess keeps its
