@@ -19,6 +19,11 @@ allocation. `member_context` controls native instruction deduplication; it is no
 a security capability and does not choose a database. Memory access uses the
 Gateway's captured execution record and ordinary authenticated transport.
 
+`agent_sdk.session_identity.provider_session_token` reads the live ACP provider's
+per-session token for the gateway's lesson-owner proof; a different provider or
+an unavailable token returns an empty string. The gateway still verifies the signed
+session binding and enforces app governance before accepting a recovered write.
+
 Retention mode is established before provider startup. A restricted session is
 one whose `memory_mode` is `incognito` or `temporary` (any non-persistent mode;
 [session.md](session.md) owns the term). Restricted sessions bypass

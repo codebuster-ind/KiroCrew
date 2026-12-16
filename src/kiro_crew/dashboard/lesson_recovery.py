@@ -13,8 +13,8 @@ from typing import Any
 
 from aiohttp import web
 
+from kiro_crew.agent_sdk.session_identity import provider_session_token
 from kiro_crew.dashboard.token_auth_callers import caller_names_a_missing_slot
-from kiro_crew.providers.acp import AcpProvider
 from kiro_crew.session_token_sig import verify_session_token
 
 
@@ -32,7 +32,7 @@ def record_turn_owner(state: Any, slot: Any, key: str, provider: Any) -> None:
     its ordinary turns still work, but missing-slot recovery remains refused.
     """
     try:
-        if not key.startswith("dashboard:") or not isinstance(provider, AcpProvider):
+        if not key.startswith("dashboard:"):
             return
         if (
             state._slots.get(slot.key) is not slot
@@ -40,8 +40,8 @@ def record_turn_owner(state: Any, slot: Any, key: str, provider: Any) -> None:
         ):
             return
         app = getattr(slot, "_app", None)
-        token = getattr(provider.client, "session_identity_token", None)
-        if not isinstance(app, str) or not isinstance(token, str) or not token:
+        token = provider_session_token(provider)
+        if not isinstance(app, str) or not token:
             return
         proof = _OwnerProof(key, token, app)
         prior = getattr(provider, "_lesson_owner_proof", None)
@@ -65,13 +65,11 @@ async def recovered_turn_owner(state: Any, request: web.Request, key: str) -> st
         return None
     try:
         provider = state.sessions.get_provider(key)
-        if not isinstance(provider, AcpProvider):
-            return None
         proof = getattr(provider, "_lesson_owner_proof", None)
         if not isinstance(proof, _OwnerProof) or proof.key != key:
             return None
-        current = getattr(provider.client, "session_identity_token", None)
-        if not isinstance(current, str) or not hmac.compare_digest(
+        current = provider_session_token(provider)
+        if not current or not hmac.compare_digest(
             token.encode("utf-8"), current.encode("utf-8")
         ):
             return None
@@ -87,7 +85,7 @@ async def recovered_turn_owner(state: Any, request: web.Request, key: str) -> st
             return None
         if getattr(provider, "_lesson_owner_proof", None) is not proof:
             return None
-        if getattr(provider.client, "session_identity_token", None) != token:
+        if provider_session_token(provider) != token:
             return None
         if not caller_names_a_missing_slot(state._slots, key):
             return None

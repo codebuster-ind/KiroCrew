@@ -19,6 +19,8 @@ their requested memory mode is fixed when the engine session is created.
 
 After a dashboard turn claims its final provider, `lesson_recovery.record_turn_owner`
 records the live slot's app and the provider's per-session token on that provider.
+The token is read through `agent_sdk.session_identity.provider_session_token`,
+which accepts only the real ACP provider and keeps its implementation behind the SDK.
 This gateway-only proof lasts with the provider and lets `learn_add` attribute an
 attested in-flight request after slot eviction. A conflicting claim makes it
 unusable; no transcript metadata grants the proof. See

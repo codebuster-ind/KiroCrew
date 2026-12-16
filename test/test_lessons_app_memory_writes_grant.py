@@ -10,6 +10,7 @@ from the resolver, not from a stubbed decision.
 from __future__ import annotations
 
 import json
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -185,6 +186,20 @@ async def test_replaced_provider_cannot_reuse_an_old_token(tmp_path, monkeypatch
     state = _state()
     headers, provider = attest_evicted_turn(state, tmp_path, monkeypatch, "dashboard:closed")
     provider.client.session_identity_token = "b" * 64
+    with patch.object(cron, "_recognize_session", new=AsyncMock(return_value=None)):
+        status, body, store = await _post(headers, state=state)
+    assert status == 403
+    assert body["code"] == "caller_unattributable"
+    store.write_lesson.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_non_provider_cannot_reuse_an_owner_proof(tmp_path, monkeypatch) -> None:
+    state = _state()
+    headers, provider = attest_evicted_turn(state, tmp_path, monkeypatch, "dashboard:closed")
+    state.sessions.get_provider.return_value = SimpleNamespace(
+        client=provider.client, _lesson_owner_proof=provider._lesson_owner_proof
+    )
     with patch.object(cron, "_recognize_session", new=AsyncMock(return_value=None)):
         status, body, store = await _post(headers, state=state)
     assert status == 403
