@@ -434,10 +434,15 @@ async def _cron_run_single(
         # The previous run's result and the results the user acknowledged,
         # both framed as data, ahead of the request (as on the sequence site).
         _prefix = cap.prior_result + cron_acked_items_context(job)
+        from kiro_crew.cron_service.prompt_mention import expand_cron_prompt_mention
+
+        expanded_msg = await expand_cron_prompt_mention(
+            msg, _single_cwd, job_id=job.id, job_name=job.name
+        )
         # Off-loop: build_message embeds the episodic query.
         full_message, _ = await run_in_embed_pool(
             self.ctx_builder.build_message,
-            msg,
+            expanded_msg,
             is_new,
             session_key,
             interactive=False,
@@ -707,6 +712,12 @@ async def _cron_run_single(
             )
             _defer_cron_before_dispatch(job, "gateway admission is closed")
             return None
+        # A run the reaper or a Cancel took is theirs to end: their kill is what
+        # made the turn raise, so neither retry below runs the job again.
+        _torn_down = self.cron_svc is not None and self.cron_svc.run_teardown(job.id) in (
+            "cancelled",
+            "reaped",
+        )
         # Attempt one retry for ACP process death before any dedup / alert.
         # Set once the ACP retry below enters its attempt. If that
         # attempt fails it may have dispatched, so the transient ladder
@@ -719,7 +730,8 @@ async def _cron_run_single(
             # A live backend that lost the session under the mapped id keeps
             # its session-map entry through the reset below, so the retry's
             # claim re-loads the SAME id on a fresh runtime.
-            _cron_turn_reloads(exc, prompt_dispatched=_prompt_dispatched)
+            not _torn_down
+            and _cron_turn_reloads(exc, prompt_dispatched=_prompt_dispatched)
             and not getattr(job, "_acp_retried", False)
             and self.sessions is not None
         ):
@@ -803,8 +815,10 @@ async def _cron_run_single(
         # of the outermost invocation only, and the recursive call
         # re-enters the full callback so a retry that succeeds runs
         # the complete delivery path.
-        if not _acp_retry_attempted and _cron_turn_backs_off(
-            job, exc, prompt_dispatched=_prompt_dispatched
+        if (
+            not _acp_retry_attempted
+            and not _torn_down
+            and _cron_turn_backs_off(job, exc, prompt_dispatched=_prompt_dispatched)
         ):
             _t_attempt = getattr(job, "_transient_attempts", 0)
             job._transient_attempts = _t_attempt + 1  # type: ignore[attr-defined]

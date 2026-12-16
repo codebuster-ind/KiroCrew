@@ -80,7 +80,7 @@ def _state(slot: _Slot) -> MagicMock:
     state = MagicMock()
     state.conversation_log = ConversationLog()
     state._background_tasks = set()
-    state._slots = {SESSION: slot}
+    state._slots = {SESSION.removeprefix("dashboard:"): slot}
     state._ws_clients = []
     state.owner_id = ""
     return state

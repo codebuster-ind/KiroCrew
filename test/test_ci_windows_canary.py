@@ -228,12 +228,27 @@ def test_shard_selection_and_checks_stay_intact(jobs):
     assert upload["if"] == "${{ always() }}"
     assert upload["with"]["name"] == "windows-pytest-progress-${{ matrix.group }}"
     assert upload["with"]["path"] == "${{ runner.temp }}/pytest-progress/*.jsonl"
-    # The canary stays off the fleet, whose container cannot create a scheduled
-    # task, and takes the Windows larger-runner group instead: an uncontainerized
-    # VM, so the probe it exists for behaves as it does on the shared pool. The
-    # group is pinned by name because a bare `group:` dispatches to any member,
-    # and a Linux or macOS member would silently take a Windows job.
-    assert jobs["pod-boot-windows"]["runs-on"] == {"group": "kirocrew-runners-windows"}
+
+
+@pytest.mark.parametrize(
+    "workflow,job_name",
+    [
+        ("ci.yml", "pod-boot-windows"),
+        ("build.yml", "build-windows-installer"),
+        ("build-ffmpeg-decoder.yml", "verify-windows"),
+    ],
+)
+@pytest.mark.parametrize(
+    "repository,expected",
+    [(_REPO, "kirocrew-windows-4-core"), ("fork/repo", "windows-latest")],
+)
+def test_windows_vm_jobs_are_reachable_in_upstream_and_forks(
+    workflow, job_name, repository, expected
+):
+    jobs = yaml.safe_load(
+        (_REPO_ROOT / ".github/workflows" / workflow).read_text(encoding="utf-8")
+    )["jobs"]
+    assert _expression(jobs[job_name]["runs-on"], {"github.repository": repository}) == expected
 
 
 @pytest.mark.parametrize(

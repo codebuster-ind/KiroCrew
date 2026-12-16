@@ -411,10 +411,11 @@ in the package calls `CDLL` at import scope, CI can never touch the native path.
 
 Importing `kiro_crew.computer_use` is side-effect free: no framework load, no
 file read, no platform branch until `get_shared_backend()` is called.
-`select_default_backend()` is the ONLY platform branch in the package and it asks
+`select_default_backend()` is the only backend selector in the package and it asks
 `platform_compat.IS_MACOS` / `IS_WINDOWS` / `IS_LINUX`, never `sys.platform` —
 which is also what lets a Linux runner exercise the Windows degradation path by
-flipping one flag.
+flipping one flag. Individual native guards and the Linux shared-temp screenshot
+spool ownership check read their own platform flag without selecting a backend.
 
 ---
 
@@ -3797,6 +3798,18 @@ Files land in `os.path.join(tempfile.gettempdir(), "kirocrew-computer-shots")`
 through `platform_compat.restrict_to_owner`, ring-trimmed to
 `SCREENSHOT_KEEP = 200`. Only the **path** is ever relayed; the bytes never enter
 a result.
+
+On Linux that folder is used only when `os.lstat` shows a real directory this account owns
+(`service._own_spool`, through `platform_compat.stat_owned_by_current_user`), and the
+mode is re-asserted only on such a folder. The name is fixed and the Linux temp folder
+is shared, so another account (an attacker, or a second Kiro Crew user) can hold it
+first. The spool then moves to `$XDG_RUNTIME_DIR/kirocrew-computer-shots` when the
+runtime folder is a directory this account owns that no other account can write into;
+otherwise the capture degrades to the tree-only `capture_failed` result. Known limits
+of that fallback: the ring sits in the RAM-backed runtime tmpfs; with linger off, a
+sandboxed runtime started before logind remade `/run/user/<uid>` may not see the
+folder; and a filesystem that reports another owner for this account's folders
+(vfat, exFAT, a squashed share) always takes it.
 
 **The window is re-read around the capture** (`capture_identity.py`, platform-free, with
 the macOS read in `macos_ffi_window.window_identity`). The capture reads one window's

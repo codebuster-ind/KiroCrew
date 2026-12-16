@@ -99,7 +99,20 @@ def test_a_prompt_path_that_cannot_expand_runs_on_the_default_prompt(tmp_path):
     assert len(unread) == 1
 
 
-def test_a_disallowed_prompt_path_still_refuses(tmp_path):
+def test_a_disallowed_prompt_path_still_refuses(tmp_path, monkeypatch):
+    protected = tmp_path / "gh"
+    protected.mkdir()
+    prompt = protected / "hosts.yml"
+    prompt.write_text("not a prompt", encoding="utf-8")
+    monkeypatch.setenv("GH_CONFIG_DIR", str(protected))
+    spec = {"name": "a", "prompt": f"file://{prompt}"}
+    with pytest.raises(KasAgentTranslationError) as raised:
+        build_kas_custom_agents(tmp_path, "a", spec, prompt_unread_out=[])
+    assert not isinstance(raised.value, kas_agents.KasPromptFileUnreadable)
+
+
+@pytest.mark.skipif(platform_compat.IS_WINDOWS, reason="/proc is a POSIX pseudo-filesystem")
+def test_a_proc_environment_prompt_is_refused(tmp_path):
     spec = {"name": "a", "prompt": "file:///proc/self/environ"}
     with pytest.raises(KasAgentTranslationError) as raised:
         build_kas_custom_agents(tmp_path, "a", spec, prompt_unread_out=[])

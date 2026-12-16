@@ -8,6 +8,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { DiscoveredSkill, DiscoverInstallResult, DiscoverSkillPreview } from '../types'
+import { ApiError as RealApiError } from '../api/apiError'
 
 /* ── Mocks: must be registered before the component is imported ── */
 const { mockApi, MockApiError } = vi.hoisted(() => {
@@ -127,7 +128,9 @@ async function search(text: string) {
 // the real clock.
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
-  Object.values(mockApi).forEach(m => m.mockReset())
+  mockApi.discoverSkills.mockReset()
+  mockApi.previewDiscoveredSkill.mockReset()
+  mockApi.installDiscoveredSkill.mockReset()
   mockApi.discoverSkills.mockResolvedValue({ results: [], providers: ['skillsh'] })
   mockApi.previewDiscoveredSkill.mockResolvedValue({
     name: 'widget-wrangler',
@@ -531,6 +534,54 @@ describe('SkillBrowserModal', () => {
     // detail pane's notice carries it once the row is selected.
     expect(row).toHaveAttribute('aria-selected', 'false')
     expect(within(row).queryByRole('button', { name: /ask the agent/i })).not.toBeInTheDocument()
+  })
+
+  it('installs the previewed bundle, and re-reads the preview when the skill changed since', async () => {
+    const digest = 'a'.repeat(64)
+    mockApi.discoverSkills.mockResolvedValue({ results: [aSkill()], providers: ['skillsh'] })
+    mockApi.previewDiscoveredSkill.mockResolvedValue({
+      name: 'widget-wrangler', description: 'Preview description', content: SKILL_MD, bundle_sha256: digest,
+    } satisfies DiscoverSkillPreview)
+    const message = 'This skill changed after its preview. Check the preview again, then install.'
+    mockApi.installDiscoveredSkill.mockRejectedValueOnce(
+      new RealApiError(409, message, JSON.stringify({ error: message, code: 'bundle_changed' })))
+    renderModal()
+    await search('widget')
+    const row = await screen.findByRole('option', { name: 'widget-wrangler' })
+    fireEvent.click(row)
+    await screen.findByTestId('meta-strip')
+    fireEvent.click(screen.getByRole('button', { name: 'Install Skill' }))
+
+    await waitFor(() => expect(mockApi.installDiscoveredSkill)
+      .toHaveBeenCalledWith('skillsh', 'acme/widget-wrangler', { overwrite: undefined, bundleSha256: digest }))
+    const notice = await within(row).findByRole('alert', undefined, { timeout: 5_000 })
+    expect(notice).toHaveTextContent(message)
+    // The preview was read again before Install came back, and no overwrite prompt: nothing is in the way.
+    expect(mockApi.previewDiscoveredSkill).toHaveBeenCalledTimes(2)
+    expect(screen.queryByRole('button', { name: 'Overwrite' })).not.toBeInTheDocument()
+  })
+
+  it('keeps the last preview fingerprint when the replacement preview fails', async () => {
+    const digest = 'a'.repeat(64)
+    mockApi.discoverSkills.mockResolvedValue({ results: [aSkill()], providers: ['skillsh'] })
+    mockApi.previewDiscoveredSkill
+      .mockResolvedValueOnce({ name: 'widget-wrangler', content: SKILL_MD, bundle_sha256: digest })
+      .mockResolvedValue({ name: 'widget-wrangler', error: 'Preview unavailable' })
+    const message = 'This skill changed after its preview. Check the preview again, then install.'
+    mockApi.installDiscoveredSkill.mockRejectedValue(
+      new RealApiError(409, message, JSON.stringify({ error: message, code: 'bundle_changed' })))
+    renderModal()
+    await search('widget')
+    const row = await screen.findByRole('option', { name: 'widget-wrangler' })
+    fireEvent.click(row)
+    await screen.findByTestId('md')
+    fireEvent.click(screen.getByRole('button', { name: 'Install Skill' }))
+    await screen.findByTestId('skill-preview-error')
+    await within(row).findByRole('alert')
+    fireEvent.click(screen.getByRole('button', { name: 'Install Skill' }))
+    await waitFor(() => expect(mockApi.installDiscoveredSkill).toHaveBeenCalledTimes(2))
+    expect(mockApi.installDiscoveredSkill).toHaveBeenLastCalledWith(
+      'skillsh', 'acme/widget-wrangler', { overwrite: undefined, bundleSha256: digest })
   })
 
   it('an already-installed result renders as Installed with no Install action', async () => {

@@ -71,6 +71,7 @@ if TYPE_CHECKING:  # every owner-defined name in _EXPORTS, for type checkers and
     from kiro_crew.dashboard.handlers.cron_caller_session import (  # noqa: F401
         _headless_mode_refusal,
         _is_temporary_transcript,
+        _probe_stateless_cron,
         _recognize_session,
     )
     from kiro_crew.dashboard.handlers.cron_jobs import (  # noqa: F401
@@ -264,7 +265,9 @@ if TYPE_CHECKING:  # names it serves from outside the family, from their homes
         _get_memory,
         _is_restricted_session,
         _owner_denial_response,
+        _persisted_session_paths,
         _probe_persisted_session,
+        _read_memory_mode,
         _redact_memory_field,
         dashboard_owner_surface_guard,
         guard_owner_surface_routes,

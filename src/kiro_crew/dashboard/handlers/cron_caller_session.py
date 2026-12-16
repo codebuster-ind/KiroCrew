@@ -20,7 +20,16 @@ from kiro_crew.dashboard.state import DashboardState
 from kiro_crew.messaging.link import is_channel_session_key
 from kiro_crew.validation import SLACK_THREAD_TS_RE
 
-from ._shared import _probe_persisted_session
+from ._shared import _persisted_session_paths, _probe_persisted_session, _read_memory_mode
+
+
+def _probe_stateless_cron(slot_name: str) -> tuple[bool, str | None]:
+    """Recognize only the run's own cron transcript, never a colliding dashboard file."""
+    folded = slot_name.replace(":", "_")
+    for path in _persisted_session_paths(folded):
+        if path.name == f"cron_{folded}.jsonl":
+            return True, _read_memory_mode(path)
+    return False, None
 
 
 # Delete-route policy for the archived-session recovery path: only a temporary
@@ -203,7 +212,18 @@ async def _recognize_session(
         if is_subagent:
             exists, persisted_mode = False, None
         else:
-            exists, persisted_mode = await asyncio.to_thread(_probe_persisted_session, slot_name)
+            # A stateless cron run keys ``cron:<job id>:<run id>``, and its
+            # transcript is ``cron_<job id>_<run id>.jsonl`` (``_safe_key``
+            # folds every ``:`` to ``_``). Fold the inner colon the same way
+            # so the probe can find it; the probe's colon guard would refuse
+            # the unfolded name outright. Only the probe sees the folded
+            # name, so a cron key never matches a dashboard slot above.
+            if sk.startswith("cron:") and ":" in slot_name:
+                exists, persisted_mode = await asyncio.to_thread(_probe_stateless_cron, slot_name)
+            else:
+                exists, persisted_mode = await asyncio.to_thread(
+                    _probe_persisted_session, slot_name
+                )
         if not exists:
             # Slot may have been evicted from memory (idle sweep,
             # gateway restart) while the MCP subprocess keeps its

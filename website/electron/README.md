@@ -83,6 +83,10 @@ work gets the same "Work is still running" dialog as every other restart.
 The row appears only in the main window, connected to a gateway this app spawned.
 Undo it with the failure dialog's Start Local Gateway or Settings → Developer.
 
+The next-launch "Run a local gateway" choice is readable and writable only by
+the main window's dashboard, even when it shows a remote crew. Connection windows
+cannot read or change this machine's choice.
+
 The same restart runs on its own in one case: the main window shows the
 gateway's "Dashboard HTML not found" page (an update pruned the files of the
 running install), the gateway is one this app spawned, and the gateway's
@@ -459,7 +463,10 @@ left as the user set it.
   The choice is the `closeAction` key (`"background"` or `"quit"`) in this
   app's config file, read on every close (`close-action.js`). Quitting this way
   takes the same path as the Quit menu item: a gateway the app started stops,
-  and a gateway it connected to keeps running.
+  and a gateway it connected to keeps running. The app waits for that stop
+  before it exits (`quit-hold.js`): on Windows the app's exit would otherwise
+  end the gateway mid-shutdown and leave its app backends and ssh forwarders
+  running.
 - The tray icon (the menu bar icon on macOS) shows by default. Turn off
   **Show tray icon** in the same section to remove it. On Windows and Linux the
   icon is how a window the close button hid comes back, so the switch is locked

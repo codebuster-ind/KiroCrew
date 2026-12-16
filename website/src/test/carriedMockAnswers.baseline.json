@@ -1817,9 +1817,6 @@
       "mockSideState",
       "mockSideTurn"
     ],
-    "src/test/SkillBrowserModalCoverage.test.tsx": [
-      "mockApi.installDiscoveredSkill"
-    ],
     "src/test/SkillContextBudget.readFailed.test.tsx": [
       "mockApi.skillsBudget"
     ],

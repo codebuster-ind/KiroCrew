@@ -39,6 +39,7 @@ if TYPE_CHECKING:
         _run_path_probe,
         _sel,
         _sniff_media_type,
+        _stat_mod,
         _unc_path_refused,
         binary_content_is_flagged,
         logger,
@@ -48,6 +49,18 @@ if TYPE_CHECKING:
         require_owner_dashboard_request,
         validate_tool_args,
     )
+
+
+def _read_watch_file(path: str, cap: int) -> str:
+    """Read a regular watched file without waiting on a replacement FIFO."""
+    if platform_compat.IS_POSIX:
+        fd = platform_compat.open_file_for_shared_read(path, nonblocking=True)
+    else:
+        fd = platform_compat.open_file_for_shared_read(path)
+    with os.fdopen(fd, "r", encoding="utf-8", errors="replace") as stream:
+        if platform_compat.IS_POSIX and not _stat_mod.S_ISREG(os.fstat(stream.fileno()).st_mode):
+            raise OSError(f"refusing to read non-regular file: {path}")
+        return stream.read(cap)
 
 
 async def api_file_watch(request: web.Request) -> web.StreamResponse:
@@ -112,13 +125,6 @@ async def api_file_watch(request: web.Request) -> web.StreamResponse:
     last_mtime: float = 0.0
     last_content = ""
 
-    def _read_file(p: str, cap: int) -> str:
-        # Not the builtin open: on Windows that is the CRT open, which grants no
-        # delete sharing, so it fails while Word or Excel holds the file.
-        fd = platform_compat.open_file_for_shared_read(p)
-        with os.fdopen(fd, "r", encoding="utf-8", errors="replace") as f:
-            return f.read(cap)
-
     try:
         await resp.prepare(request)
         while not (request.transport is None or request.transport.is_closing()):
@@ -156,7 +162,7 @@ async def api_file_watch(request: web.Request) -> web.StreamResponse:
                     )
                     break
                 try:
-                    content = await asyncio.to_thread(_read_file, current_resolved, read_cap)
+                    content = await asyncio.to_thread(_read_watch_file, current_resolved, read_cap)
                     # A read that filled the cap saw only the head of the file,
                     # so an equal head says nothing about the rest: a write past
                     # the cut changes the mtime and nothing this read can see.

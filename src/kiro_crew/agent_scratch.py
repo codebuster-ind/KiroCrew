@@ -1355,13 +1355,16 @@ def _quarantine(child: Path, now: float, why: str) -> bool:
     that cannot be made, one that is not a plain directory, a name already
     taken, a rename that fails (a quarantine on another filesystem included) --
     leaves the tree where it is, logged, for the next sweep: a tree sent here is
-    never deleted from the root.
+    never deleted from the root. The linked git worktrees the move broke are
+    repointed (:mod:`agent_scratch_worktrees`).
 
     Each move logs one WARNING line (the gateway's default level) naming where
     the tree went, *why* (the reason clause, such as ``"it holds a git
     repository"``) and when it is deleted from there. The same sweep's
     quarantine pass (:func:`_expire_quarantine`) then strips it, outside the lock.
     """
+    from kiro_crew import agent_scratch_worktrees
+
     holding = quarantine_dir()
     target = holding / f"{time.strftime(_QUARANTINE_STAMP, time.gmtime(now))}-{child.name}"
     try:
@@ -1393,6 +1396,7 @@ def _quarantine(child: Path, now: float, why: str) -> bool:
             exc_info=True,
         )
         return False
+    agent_scratch_worktrees.repoint_worktrees(child, target, _REGENERABLE_DIRNAMES)
     expires = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(now + QUARANTINE_TTL_SECONDS))
     logger.warning(
         "agent-scratch: moved %s to %s instead of deleting it, because %s; it is "

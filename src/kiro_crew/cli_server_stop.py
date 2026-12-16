@@ -631,6 +631,10 @@ def _stop(cli_port: int | None = None, *, expect_pid: int | None = None) -> None
 
     ``expect_pid`` (CLI ``--expect-pid``, only together with ``--port``) narrows
     the stop to that one pid; see :func:`_stop_expected_pid`.
+
+    Without ``--port`` the held-off ask (:func:`_refuse_if_held_off`) runs before
+    the service manager is handed the stop. Foreground fallback asks again just
+    before ending the gateway, since work may start after the first check.
     """
     if expect_pid is not None:
         if cli_port is None:
@@ -639,6 +643,8 @@ def _stop(cli_port: int | None = None, *, expect_pid: int | None = None) -> None
         _stop_expected_pid(resolve_client_port(cli_port), expect_pid)
         return
     port = resolve_client_port(cli_port)
+    if cli_port is None:
+        _refuse_if_held_off(port)
     try:
         stopped_by_service = cli_port is None and service_controller.stop_service()
     except service_controller.ServiceStopRefused as exc:

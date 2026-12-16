@@ -123,6 +123,10 @@ module imports the ACP layer. The rest lives in one owner per responsibility, lo
 | `config/loader_pipeline.py` | The load pipeline (`ConfigDocument`, `read_config_document`, `build_config`, `persist_write_back`) and the one-call loaders built on the class (`workspace_dir_for`, `default_project_dir`, `load_config_with_content_stamp`, `load_loop_stall_exit_after`). |
 | `config/syntax_report.py` | The person-facing report of a `config.json` / `config.local.json` that does not parse: `find_config_syntax_errors` reads each file as it is on disk (read-only, never repaired or moved, a FIFO or device refused through `loosening_provenance.read_regular_with_retry` as the loader refuses it) and returns the path, the line and column the loader stops at (line ends read as `read_config_text` reads them, so a lone CR ends a line), the parser's reason, one fix (a missing comma names the line it belongs at the end of, or its column when the line goes on; a comma is added only before a next value and removed only before a closing bracket, else the fix names the line and column) and the `<path>.bak` migration copy when one exists. It quotes no text of the file, so a credential on the broken line (quoted or not) never reaches the terminal, the log or the bell. A broken `config.local.json` says `config.json` still applies, since the loader drops only the overlay. Where the sandbox seals these files `loosening_provenance.reconcile` serves a parseable endorsed copy instead of the disk bytes (the report asks `reconcile` itself), so the report says the last approved settings are in effect and the fixed edit must be applied in Settings > Security or with `kirocrew config pending`, not that defaults run. The gateway prints it to stderr and the log once it is ready and keeps one critical `system.agent` bell note keyed `config-syntax-error` (`notifications/config_syntax_note.py`): a restart whose stored note carries the same body rings nothing, and the first start that finds the files parse removes it. The report's "will not save over the file" sentence rests on `save()` and `read_config_for_update()` refusing an unparseable file (above), and names the interactive writer that resets the reported file on purpose (`on_corrupt="reset"`): `kirocrew config set --local` for the overlay, `kirocrew config set --file` for `config.json`. |
 
+Off the event loop, `config/loosening_provenance.record` syncs an endorsed copy
+before publishing it and best-effort syncs its directory. On an event-loop thread
+it leaves the write unsynced to avoid blocking the loop.
+
 **Sandbox-loosening content provenance.** `config/loosening_provenance.py` stores the exact
 bytes of every gateway write of `config.json` / `config.local.json` (at
 `write_config_atomically`) -- and of `denied_commands.json` and `computer_use.json` at their own
@@ -199,7 +203,7 @@ pending card; the CLI prints the sentence, which names `kirocrew config pending`
 without the dashboard, and exits 1 (`cli.main`'s `_exit_on_pending_save`, for every subcommand); the migration write-back each load retries is refused too and logged once per
 pending version (`log_writeback_refused_once`); an app uninstall whose grant would need
 that save is refused by its precondition (`trust_grant_removal_blocked`) before any destructive
-step, as are a trust revoke and turning blanket app trust off (`_preflight_agent_config_mutable`). Restore (`record` / `endorse_installed`) is not an ordinary
+step, as are a trust revoke and turning blanket app trust off (`_preflight_agent_config_mutable`). On Windows the trust writer retries a sharing-window failure reading the overlay and refuses the change if the read still raises `PermissionError`, since a temporarily unreadable overlay can restore a grant after the operation reports success. Restore (`record` / `endorse_installed`) is not an ordinary
 save and is not refused. Apply is validated as that file's normal
 save is: for `config.json` and `config.local.json` that is the publish floor every config
 write lands through (`_refuse_unpublishable`, `_refuse_aws_project_profiles`), whose
@@ -2383,7 +2387,8 @@ reader:
 
 - An omitted key that does not read the field default:
   - `agent.sandbox_allow_unsandboxed_exec` folds in the platform default
-    (`unsandboxed_exec_platform_default`).
+    (`unsandboxed_exec_platform_default`), except while a present config file
+    could not be read: that file may hold the declaration, so it reads `false`.
   - `agent.kas_bundle` reads `False` when omitted, but is still a resolved key:
     a packaged build PREFERS Kiro Crew's own engine for an unset key, per spawn,
     never by folding a value into the field (`acp/kas_build_default`, `kas_route`
@@ -4729,10 +4734,11 @@ duplicate or over-cap profile is dropped with a warning).
 - `default_profile`: a saved profile id of any provider or `""` (this machine); a whole-section
   save refuses a default the same save drops, and a `sprites_profiles` or
   `boxd_profiles` leaf write refuses to drop the profile the saved default names
-  (`unknown_profile`). A default naming a profile of a retired key (below) that
-  no active profile list also holds loads as `""` (this machine)
-  (`names_retired_profile`); a whole-section save that submits a default naming
-  a profile of its own retired list stores `""`.
+  (`unknown_profile`). A default that no active profile list holds after the
+  load loads as `""` (this machine), where new sessions then run: a profile of a
+  retired key (below), or an id `kirocrew config set` left behind; a default
+  naming a saved profile loads as that id. A whole-section save that submits a
+  default naming a profile of its own retired list stores `""`.
 - `stop_on_shutdown`: a boolean, default `true`.
 - Retired keys (`RETIRED_SECTION_KEYS`): `kiro_cloud_profiles`, the profile
   list of the removed Kiro Cloud Sessions provider. The loader ignores it and a

@@ -5691,6 +5691,7 @@
       "registry_host_not_found": "Не удалось найти {{host}} для {{names}}. Подключись к VPN или проверь сеть, затем попробуй снова.",
       "registry_unreachable": "Не удалось подключиться к {{names}}. Проверь сеть, VPN или прокси, затем попробуй снова.",
       "registry_host_key_untrusted": "Этот компьютер не доверяет ключу SSH-хоста {{host}}, поэтому не удалось получить {{names}}. Один раз выполни ssh {{host}} в терминале, чтобы добавить или исправить его запись в ~/.ssh/known_hosts, затем попробуй снова.",
+      "registry_no_access": "У учётной записи, которую этот компьютер использует для {{host}}, нет доступа на чтение к {{names}}. Запроси доступ на чтение и попробуй снова.",
       "registry_gh_missing": "{{names}} находится в закрытом репозитории GitHub {{repo}}. Установи GitHub CLI (gh) на компьютер, где работает {{productName}}, войди под учётной записью с доступом к {{repo}} и попробуй снова. {{productName}} использует вход в GitHub на этом компьютере.",
       "registry_gh_signed_out": "Войди в GitHub CLI (gh) на компьютере, где работает {{productName}}, под учётной записью с доступом к {{repo}}, и попробуй снова. {{names}} находится в этом закрытом репозитории, а {{productName}} использует вход в GitHub на этом компьютере.",
       "registry_gh_no_access": "Вход в GitHub CLI (gh) на компьютере, где работает {{productName}}, не даёт доступа к {{repo}}, поэтому получить {{names}} не удалось. Войди там под учётной записью с доступом и попробуй снова.",
@@ -12369,7 +12370,11 @@
       "fork_point_forked_into": "Ответвлено в",
       "fork_point_continued_in": "Дальнейшие сообщения ответвлены в",
       "fork_point_show_all": "Показать все",
-      "fork_point_open": "Открыть {{name}}"
+      "fork_point_open": "Открыть {{name}}",
+      "external_prefill_body": "Этот промпт был подставлен по внешней ссылке. Подтверди, что ты проверил его содержимое, прежде чем отправлять.",
+      "external_prefill_close": "Закрыть",
+      "external_prefill_submit": "Отправить",
+      "external_prefill_title": "Проверь этот промпт"
     },
     "chatSidebar": {
       "sessions_settings": "Настройки сессий…",
@@ -15827,6 +15832,10 @@
         "agent_template_skip_invalid": "не читается в архиве",
         "agent_template_skip_not_in_archive": "нет в этом архиве",
         "agent_template_skip_unwritable": "не удалось записать",
+        "archive_agent_template_commands": "При старте агента запускает или подключает следующее",
+        "archive_agent_template_confirm": "Разрешить этому шаблону запускать эти команды на этом компьютере",
+        "agent_template_skip_needs_confirmation": "команды не подтверждены",
+        "import_needs_command_confirmation": "Чтобы импортировать, отметь «Разрешить этому шаблону…» под каждым отмеченным шаблоном",
         "agent_template_skip_over_limit": "сверх лимита архива",
         "archive_agent_templates_more": "Шаблоны сверх лимита архива, не предложены: {{templates}}",
         "include_agent_templates_memory_hint": "Экспорт памяти никогда не включает шаблоны агентов.",

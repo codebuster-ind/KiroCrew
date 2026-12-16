@@ -157,11 +157,10 @@ jobs:
   # (build-wheel's skip then skips this job through `needs`).
   build-windows-installer:
     name: Build Windows Installer (x64)
-    # `kirocrew-runners-windows` larger-runner group, targeted by GROUP not
-    # label; see "The Windows larger-runner group" in
-    # docs/ci/ci-and-reviews.md.
-    runs-on:
-      group: kirocrew-runners-windows
+    # The upstream larger runner and the fork's shared hosted Windows VM both
+    # supply the interactive desktop this test needs. See "The Windows
+    # larger-runner group" in docs/ci/ci-and-reviews.md.
+    runs-on: ${{ github.repository == 'kirodotdev/KiroCrew' && 'kirocrew-windows-4-core' || 'windows-latest' }}
     # Consumes build-wheel's artifact rather than building its own wheel: that
     # job already stages the frontend dist into the package before building, so
     # its wheel is the one users install. Building a second wheel here would add

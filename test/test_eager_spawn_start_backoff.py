@@ -319,7 +319,7 @@ def test_the_spec_states_the_numbers_the_code_uses():
         assert claim in paragraph, claim
 
 
-def _user_turn(tmp_path, monkeypatch, reproject):
+def _user_turn(tmp_path, monkeypatch, reproject, *, provider=None, return_state=False):
     """Drive one real ``_run_chat`` turn on a slot already stopped at the cap."""
     import asyncio
 
@@ -337,7 +337,7 @@ def _user_turn(tmp_path, monkeypatch, reproject):
     monkeypatch.setattr(chat_runner, "invalidate_stale_kas_session", fresh)
     monkeypatch.setattr(chat_runner, "reproject_claimed_session", post)
     state = _make_state(tmp_path)
-    client = MagicMock()
+    client = provider if provider is not None else MagicMock()
     client.context_usage_pct = MagicMock(return_value=50.0)
     client.shutdown = AsyncMock()
 
@@ -347,6 +347,7 @@ def _user_turn(tmp_path, monkeypatch, reproject):
     client.stream = _stream
     client.stream_command = _stream
     state.sessions.get_or_create = AsyncMock(return_value=(client, False, False))
+    state.sessions.get_provider = MagicMock(return_value=client)
     state.sessions.release = MagicMock()
     state.sessions.reset = AsyncMock()
     state.sessions.set_approval_policy = MagicMock()
@@ -374,7 +375,31 @@ def _user_turn(tmp_path, monkeypatch, reproject):
                 await asyncio.gather(*tasks, return_exceptions=True)
 
     asyncio.run(run())
-    return slot
+    return (state, slot) if return_state else slot
+
+
+def test_a_real_turn_retains_its_owner_for_evicted_lesson_writes(tmp_path, monkeypatch):
+    import asyncio
+    from types import SimpleNamespace
+
+    from ephemeral_sessions_helpers import sign_turn_token
+
+    from kiro_crew.dashboard.lesson_recovery import recovered_turn_owner
+    from kiro_crew.providers.acp import AcpProvider
+
+    key = "dashboard:eager-backoff-user-turn"
+    token = sign_turn_token(tmp_path, monkeypatch, key)
+    provider = MagicMock(spec=AcpProvider)
+    provider.client = SimpleNamespace(session_identity_token=token)
+
+    async def keep(claimed):
+        return claimed
+
+    state, slot = _user_turn(tmp_path, monkeypatch, keep, provider=provider, return_state=True)
+    state._slots.pop(slot.key)
+    request = MagicMock(headers={"X-Session-Token": token})
+    request.get.return_value = ""
+    assert asyncio.run(recovered_turn_owner(state, request, key)) == ""
 
 
 def test_a_users_successful_turn_re_enables_background_starts(tmp_path, monkeypatch):

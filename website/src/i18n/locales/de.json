@@ -5479,6 +5479,7 @@
       "registry_host_not_found": "{{host}} wurde für {{names}} nicht gefunden. Verbinde dich mit deinem VPN oder prüfe dein Netzwerk und versuche es dann erneut.",
       "registry_unreachable": "{{names}} war nicht erreichbar. Prüfe dein Netzwerk, VPN oder deinen Proxy und versuche es dann erneut.",
       "registry_host_key_untrusted": "Dieser Rechner vertraut dem SSH-Hostschlüssel von {{host}} nicht, daher konnte {{names}} nicht abgerufen werden. Führe einmal ssh {{host}} in einem Terminal aus, um den Eintrag in ~/.ssh/known_hosts hinzuzufügen oder zu korrigieren, und versuche es dann erneut.",
+      "registry_no_access": "Das Konto, das dieser Rechner für {{host}} nutzt, hat keinen Lesezugriff auf {{names}}. Bitte um Lesezugriff und versuche es dann erneut.",
       "registry_gh_missing": "{{names}} liegt im privaten GitHub-Repository {{repo}}. Installiere die GitHub CLI (gh) auf dem Rechner, auf dem {{productName}} läuft, melde dich mit einem Konto an, das {{repo}} lesen darf, und versuche es dann erneut. {{productName}} nutzt die GitHub-Anmeldung dieses Rechners.",
       "registry_gh_signed_out": "Melde dich auf dem Rechner, auf dem {{productName}} läuft, bei der GitHub CLI (gh) mit einem Konto an, das {{repo}} lesen darf, und versuche es dann erneut. {{names}} liegt in diesem privaten Repository, und {{productName}} nutzt die GitHub-Anmeldung dieses Rechners.",
       "registry_gh_no_access": "Die Anmeldung der GitHub CLI (gh) auf dem Rechner, auf dem {{productName}} läuft, kann {{repo}} nicht lesen, daher konnte {{names}} nicht abgerufen werden. Melde dich dort mit einem Konto mit Zugriff an und versuche es dann erneut.",
@@ -11847,7 +11848,11 @@
       "fork_point_forked_into": "Verzweigt nach",
       "fork_point_continued_in": "Spätere Nachrichten verzweigt nach",
       "fork_point_show_all": "Alle anzeigen",
-      "fork_point_open": "{{name}} öffnen"
+      "fork_point_open": "{{name}} öffnen",
+      "external_prefill_body": "Dieser Prompt wurde über einen externen Link vorausgefüllt. Bitte bestätige, dass du den Inhalt geprüft hast, bevor du ihn absendest.",
+      "external_prefill_close": "Schließen",
+      "external_prefill_submit": "Absenden",
+      "external_prefill_title": "Prompt prüfen"
     },
     "chatSidebar": {
       "sessions_settings": "Sitzungseinstellungen…",
@@ -15057,6 +15062,10 @@
         "agent_template_skip_invalid": "im Archiv nicht lesbar",
         "agent_template_skip_not_in_archive": "nicht in diesem Archiv",
         "agent_template_skip_unwritable": "konnte nicht geschrieben werden",
+        "archive_agent_template_commands": "Startet oder verbindet sich damit, wenn der Agent startet",
+        "archive_agent_template_confirm": "Diese Vorlage darf diese Befehle auf diesem Computer ausführen",
+        "agent_template_skip_needs_confirmation": "Befehle nicht bestätigt",
+        "import_needs_command_confirmation": "Hake unter jeder Vorlage „Diese Vorlage darf…“ an, um zu importieren",
         "agent_template_skip_over_limit": "über dem Archivlimit",
         "archive_agent_templates_more": "Vorlagen über dem Archivlimit, nicht angeboten: {{templates}}",
         "include_agent_templates_memory_hint": "Ein Gedächtnis-Export enthält nie Agentenvorlagen.",

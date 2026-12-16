@@ -1,0 +1,2 @@
++11
+On Linux the identity-store rows join the override-anchored projection, so a store under XDG_DATA_HOME is fenced like the home-anchored default; other platforms retain their existing scope.

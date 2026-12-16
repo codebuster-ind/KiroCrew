@@ -841,7 +841,7 @@ def remove_with_retry(
 _WIN_FILE_SHARE_READ_WRITE_DELETE = 0x00000001 | 0x00000002 | 0x00000004
 
 
-def open_file_for_shared_read(path: str | os.PathLike) -> int:
+def open_file_for_shared_read(path: str | os.PathLike, *, nonblocking: bool = False) -> int:
     """Open a binary read fd that every other holder of the file can share.
 
     Windows CRT opens grant FILE_SHARE_READ | FILE_SHARE_WRITE and omit
@@ -857,11 +857,13 @@ def open_file_for_shared_read(path: str | os.PathLike) -> int:
     It follows a link at the name, as ``os.open`` does, so a caller that must
     refuse one checks the name first. Never use it to pin a path: another
     process can rename or delete the name while this handle is held. POSIX
-    has no share modes; it is a plain read-only open there. The caller owns
-    the returned descriptor and must close it.
+    has no share modes; it is a read-only open there. With ``nonblocking`` it
+    cannot wait for a FIFO writer; the caller must check the opened file's type.
+    The caller owns the returned descriptor and must close it.
     """
     if IS_POSIX:
-        return os.open(os.fspath(path), os.O_RDONLY)
+        flags = os.O_RDONLY | (getattr(os, "O_NONBLOCK", 0) if nonblocking else 0)
+        return os.open(os.fspath(path), flags)
 
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)  # type: ignore[attr-defined]
     kernel32.CreateFileW.argtypes = [

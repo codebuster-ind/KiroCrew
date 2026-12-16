@@ -5479,6 +5479,7 @@
       "registry_host_not_found": "{{names}}-এর জন্য {{host}} খুঁজে পাওয়া যায়নি। তোমার VPN-এ সংযুক্ত হও বা নেটওয়ার্ক দেখো, তারপর আবার চেষ্টা করো।",
       "registry_unreachable": "{{names}}-এ পৌঁছানো গেল না। তোমার নেটওয়ার্ক, VPN বা প্রক্সি দেখো, তারপর আবার চেষ্টা করো।",
       "registry_host_key_untrusted": "এই মেশিন {{host}}-এর SSH হোস্ট কী-তে আস্থা রাখে না, তাই {{names}} আনা গেল না। টার্মিনালে একবার ssh {{host}} চালাও যাতে ~/.ssh/known_hosts-এ এর এন্ট্রি যোগ বা ঠিক হয়, তারপর আবার চেষ্টা করো।",
+      "registry_no_access": "এই মেশিন {{host}}-এর জন্য যে অ্যাকাউন্ট ব্যবহার করে, তার {{names}} পড়ার অ্যাক্সেস নেই। পড়ার অ্যাক্সেস চাও, তারপর আবার চেষ্টা করো।",
       "registry_gh_missing": "{{names}} ব্যক্তিগত GitHub রিপোজিটরি {{repo}}-তে আছে। যে কম্পিউটারে {{productName}} চলে, সেখানে GitHub CLI (gh) ইনস্টল করো এবং এমন অ্যাকাউন্টে সাইন ইন করো যা {{repo}} পড়তে পারে, তারপর আবার চেষ্টা করো। {{productName}} সেই কম্পিউটারের GitHub সাইন-ইন ব্যবহার করে।",
       "registry_gh_signed_out": "যে কম্পিউটারে {{productName}} চলে, সেখানে এমন অ্যাকাউন্টে GitHub CLI (gh)-তে সাইন ইন করো যা {{repo}} পড়তে পারে, তারপর আবার চেষ্টা করো। {{names}} সেই ব্যক্তিগত রিপোজিটরিতে আছে, এবং {{productName}} সেই কম্পিউটারের GitHub সাইন-ইন ব্যবহার করে।",
       "registry_gh_no_access": "যে কম্পিউটারে {{productName}} চলে, তার GitHub CLI (gh) সাইন-ইন {{repo}} পড়তে পারে না, তাই {{names}} আনা যায়নি। সেখানে এমন অ্যাকাউন্টে সাইন ইন করো যার অ্যাক্সেস আছে, তারপর আবার চেষ্টা করো।",
@@ -11847,7 +11848,11 @@
       "fork_point_forked_into": "এখানে ফর্ক করা হয়েছে",
       "fork_point_continued_in": "পরের বার্তাগুলো এখানে ফর্ক করা হয়েছে",
       "fork_point_show_all": "সব দেখাও",
-      "fork_point_open": "{{name}} খোলো"
+      "fork_point_open": "{{name}} খোলো",
+      "external_prefill_body": "এই প্রম্পটটি একটি বাইরের লিঙ্ক থেকে আগে থেকে পূরণ করা হয়েছে। জমা দেওয়ার আগে নিশ্চিত করো যে তুমি এর বিষয়বস্তু দেখে নিয়েছ।",
+      "external_prefill_close": "বন্ধ করো",
+      "external_prefill_submit": "জমা দাও",
+      "external_prefill_title": "এই প্রম্পট দেখে নাও"
     },
     "chatSidebar": {
       "sessions_settings": "সেশন সেটিংস…",
@@ -15057,6 +15062,10 @@
         "agent_template_skip_invalid": "আর্কাইভে পড়া যায়নি",
         "agent_template_skip_not_in_archive": "এই আর্কাইভে নেই",
         "agent_template_skip_unwritable": "লেখা যায়নি",
+        "archive_agent_template_commands": "এজেন্ট চালু হলে এগুলো চালু বা সংযুক্ত হয়",
+        "archive_agent_template_confirm": "এই টেমপ্লেটকে এই কম্পিউটারে এই কমান্ডগুলো চালাতে দাও",
+        "agent_template_skip_needs_confirmation": "কমান্ডের নিশ্চিতকরণ হয়নি",
+        "import_needs_command_confirmation": "ইমপোর্ট করতে টিক দেওয়া প্রতিটি টেমপ্লেটের নিচে “এই টেমপ্লেটকে… চালাতে দাও” টিক দাও",
         "agent_template_skip_over_limit": "আর্কাইভের সীমার বাইরে",
         "archive_agent_templates_more": "আর্কাইভের সীমার বাইরে থাকা টেমপ্লেট, যা দেখানো হয়নি: {{templates}}",
         "include_agent_templates_memory_hint": "মেমরি এক্সপোর্টে এজেন্ট টেমপ্লেট কখনো যায় না।",

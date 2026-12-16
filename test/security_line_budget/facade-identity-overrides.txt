@@ -1,0 +1,2 @@
+1
+The paths facade exposes the existing identity override owner to type checkers.

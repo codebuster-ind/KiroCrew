@@ -5585,6 +5585,7 @@
       "registry_host_not_found": "No se encontró {{host}} para {{names}}. Conéctate a tu VPN o revisa tu red y vuelve a intentarlo.",
       "registry_unreachable": "No se pudo acceder a {{names}}. Revisa tu red, VPN o proxy y vuelve a intentarlo.",
       "registry_host_key_untrusted": "Este equipo no confía en la clave de host SSH de {{host}}, así que no se pudo obtener {{names}}. Ejecuta ssh {{host}} una vez en una terminal para añadir o corregir su entrada en ~/.ssh/known_hosts y vuelve a intentarlo.",
+      "registry_no_access": "La cuenta que este equipo usa para {{host}} no tiene acceso de lectura a {{names}}. Pide acceso de lectura y vuelve a intentarlo.",
       "registry_gh_missing": "{{names}} está en el repositorio privado de GitHub {{repo}}. Instala GitHub CLI (gh) en el equipo que ejecuta {{productName}}, inicia sesión con una cuenta que pueda leer {{repo}} y vuelve a intentarlo. {{productName}} usa el inicio de sesión de GitHub de ese equipo.",
       "registry_gh_signed_out": "Inicia sesión en GitHub CLI (gh) en el equipo que ejecuta {{productName}}, con una cuenta que pueda leer {{repo}}, y vuelve a intentarlo. {{names}} está en ese repositorio privado, y {{productName}} usa el inicio de sesión de GitHub de ese equipo.",
       "registry_gh_no_access": "El inicio de sesión de GitHub CLI (gh) en el equipo que ejecuta {{productName}} no puede leer {{repo}}, así que no se pudo obtener {{names}}. Inicia sesión allí con una cuenta que tenga acceso y vuelve a intentarlo.",
@@ -12108,7 +12109,11 @@
       "fork_point_forked_into": "Bifurcado en",
       "fork_point_continued_in": "Mensajes posteriores bifurcados en",
       "fork_point_show_all": "Mostrar todo",
-      "fork_point_open": "Abrir {{name}}"
+      "fork_point_open": "Abrir {{name}}",
+      "external_prefill_body": "Este prompt se rellenó desde un enlace externo. Confirma que has revisado su contenido antes de enviarlo.",
+      "external_prefill_close": "Cerrar",
+      "external_prefill_submit": "Enviar",
+      "external_prefill_title": "Revisa este prompt"
     },
     "chatSidebar": {
       "sessions_settings": "Ajustes de sesión…",
@@ -15442,6 +15447,10 @@
         "agent_template_skip_invalid": "ilegible en el archivo",
         "agent_template_skip_not_in_archive": "no está en este archivo",
         "agent_template_skip_unwritable": "no se pudo escribir",
+        "archive_agent_template_commands": "Se inicia o se conecta a esto cuando arranca el agente",
+        "archive_agent_template_confirm": "Permitir que esta plantilla ejecute estos comandos en este equipo",
+        "agent_template_skip_needs_confirmation": "comandos sin confirmar",
+        "import_needs_command_confirmation": "Marca «Permitir que esta plantilla…» bajo cada plantilla marcada para importar",
         "agent_template_skip_over_limit": "por encima del límite del archivo",
         "archive_agent_templates_more": "Plantillas por encima del límite del archivo, no ofrecidas: {{templates}}",
         "include_agent_templates_memory_hint": "Una exportación de memoria nunca incluye plantillas de agente.",

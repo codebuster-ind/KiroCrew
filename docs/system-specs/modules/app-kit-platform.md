@@ -1284,7 +1284,9 @@ leaves a listing that still answers 200 and a source that reads a count of 0.
 (`_classify_registry_fetch_failure` in `git_targets.py`): `dns` when the host name
 did not resolve, which is what a host behind a VPN looks like off it; `host_key`
 when ssh did not trust the server's host key; `auth` when the server refused the
-sign-in, an expired SSH certificate included; `network` when the host or a proxy
+sign-in, an expired SSH certificate included; `no_access` when the server took the
+sign-in but refused that account read access to the repository (its refusal "do not
+have sufficient permissions", which ssh relays without a `remote:` prefix); `network` when the host or a proxy
 could not be reached; `timeout` when the clone ran past `_CLONE_TIMEOUT`; and
 `other` for the rest, a repository with no index included. A private `https://github.com` source that the host's `gh` could not read either records `gh_missing`, `gh_signed_out`, `gh_no_access` or `gh_strict_mode` (`gh_credential.py`). Every class but `auth`
 reads only git's own lines, never a `remote:` line the server chose to send; the
@@ -1318,6 +1320,7 @@ leads with one remedy per cause and host, then names the registries whose apps
 are missing and the ones shown as last synced, one line each: connect to the VPN or check the
 network for `dns`, `network` and `timeout`; run `ssh <host>` once to add or fix its
 entry in `~/.ssh/known_hosts` for `host_key`; renew the git credentials for `auth`;
+ask for read access for `no_access`, naming the host whose account was refused;
 install `gh` and sign in with an account that can read the named `owner/repo` for a `gh_*` cause;
 then try again, which the marker never holds back because the store's refresh calls
 the fetch directly. The `auth` remedy names the credentials and not the gateway because
@@ -8365,7 +8368,7 @@ records which module owns which part, so a change lands in its owner.
 |---|---|
 | `routes.py` | The facade: the only import path and patch surface, installing `kiro_crew._facade_mirror` over the owners below, and the route table (`register_app_routes`) |
 | `routes_lifecycle.py` | The steps the install, update, uninstall, enable and disable handlers share: `_check_min_version`, the dual-pass warning redactor `_redact_warning`, `_register_app_off_loop` / `_deregister_app_off_loop`, `_start_backend_after_install`, `_stop_backend_and_observe`, `_app_may_run_after_install`, `_restore_app_after_failed_update`, `_prune_dropped_resources`, `_reinstall_from_registry`, `_suspend_app_for_session_approval_reconsent`, `_refuse_while_startup_hook_runs`, `_unregister_notification_channels`, the `app_reload` announcement after a route or the automatic updater replaced an app's files (`_announce_app_ui_changed`, `_announce_app_ui_changed_to`), and the `setup.onEnable` runner Enable and every update of an enabled app share (`_run_on_enable_script`, `_rerun_on_enable_after_update`, and `_rerun_on_enable_after_update_to` for the automatic updater, which holds the gateway state and no request) with the client-install platform check (`_client_install_manifest`) and the bell note for a failed re-run (`_note_on_enable_failed_after_update`, `_note_on_enable_failed_after_update_to`) |
-| `routes_proxy.py` | The reverse proxy from an app's dashboard UI to its own backend (`handle_app_api_proxy`): `_resolve_app_backend_url`, the per-app secret cache it signs with (`_get_app_secret`, `invalidate_app_secret_cache`), the principal claim (`_proxy_principal`), the headers and the `token` query credential it strips (`_forwarded_query`) and the event-stream relay |
+| `routes_proxy.py` | The reverse proxy from an app's dashboard UI to its own backend (`handle_app_api_proxy`): `_resolve_app_backend_url`, the per-app secret cache it signs with (`_get_app_secret`, `invalidate_app_secret_cache`), the principal claim (`_proxy_principal`), the headers and the `token` query credential it strips (`_forwarded_query`) and the event-stream relay. Response headers preserve repeated field lines in order, except for hop-by-hop headers. |
 | `routes_static.py` | An installed app's UI bundle (`handle_app_ui_file`, `_open_ui_file` and the stream bounds), the content types the UI and art routes answer with, and `handle_app_dev_mode` |
 | `routes_art.py` | The installed-art route (`handle_app_art_file`) over an app's manifest-declared art (`_declared_art_paths`, `_read_declared_art`), and the git blob proxy (`handle_blob_proxy`, `_fetch_git_blob`) with the repository and ref validators (`_is_safe_repo_identifier`, `_SAFE_REF_RE`), the fetch timeout (the clone leads its own process group and waits through `_communicate_with_timeout`, so a timed-out or cancelled clone ends with its transport helper and gives its slot back, as the registry's clones do) and concurrency bound, and the blob-cache touch. Both art paths screen on one extension set |
 | `routes_listing.py` | `handle_list_apps`, `handle_get_app` and `handle_get_manifest` with the trust repository each app is stamped with, `handle_app_config`, and `handle_publish_providers` over `collect_publish_providers` |

@@ -653,7 +653,9 @@ rename-safe membership id, tolerant-loaded for legacy meta.json.
 `~/.kiro/crew/artifact_folders.json` — create/rename/reparent (cycle- and
 depth-guarded, `MAX_FOLDER_DEPTH` 20)/reorder/delete, breadcrumb, item counts,
 and id-or-path resolution with mkdir -p semantics (`resolve_path`, all-or-nothing
-rollback). A folder name may hold `/` (`UI/UX`), and its breadcrumb is the path the
+rollback). Folder saves write the full tree to a temporary file before replacing the
+previous one; a short or failed write leaves the previous tree in place. A folder name
+may hold `/` (`UI/UX`), and its breadcrumb is the path the
 folder list shows: where the name-by-name walk misses before creating anything,
 `resolve_path` carries on from the longest run of leading segments that is a listed
 folder path (compared segment by segment, case-insensitive), and the MCP folder
@@ -3195,7 +3197,9 @@ surface kept rendering pre-edit content. The frontend closes that gap with
 `api_file_watch` reads only the redacted **first 512,000 characters**: a file
 within that cap emits only when they change, while a file that fills it emits a
 body-less frame on every write, so a rewrite past the cap still reloads (once per
-debounce window). Known limit, inherited from the endpoint: each visible surface (every
+debounce window). On POSIX each read opens nonblocking and checks the opened
+descriptor is a regular file, so a path replaced by a FIFO cannot strand the read
+worker. Known limit, inherited from the endpoint: each visible surface (every
 popout is its own window) opens its own EventSource against an HTTP/1.1 gateway,
 so nothing is watched unless the artifact is actually file-backed and on screen.
 

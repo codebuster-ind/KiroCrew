@@ -23,6 +23,7 @@ import threading
 from pathlib import Path
 
 import pytest
+from own_thread_patch_helpers import patch_on_this_thread
 
 from conftest import requires_symlinks
 from kiro_crew.config import loosening_provenance as lp
@@ -77,6 +78,42 @@ def test_endorsed_copy_is_owner_only() -> None:
     assert (lp._endorsed_dir().stat().st_mode & 0o777) == 0o700
     assert ((config_dir() / lp.RECORD_DIR_LEAF).stat().st_mode & 0o777) == 0o700
     assert (lp._endorsed_path("config.json").stat().st_mode & 0o777) == 0o600
+
+
+def test_record_syncs_the_copy_and_its_directory() -> None:
+    """A copy left empty by a crash would be served over the intact file."""
+    import stat
+    import sys
+
+    lp.record("config.json", _config(sandbox="strict"))  # directories exist first
+    synced: list[int] = []
+    real_fsync = os.fsync
+
+    def _counting_fsync(fd: int) -> None:
+        synced.append(os.fstat(fd).st_mode)
+        real_fsync(fd)
+
+    with patch_on_this_thread("os.fsync", side_effect=_counting_fsync):
+        lp.record("config.json", _config(sandbox="off"))
+    assert any(stat.S_ISREG(mode) for mode in synced), "the copy's data was not synced"
+    if sys.platform != "win32":  # Windows has no directory descriptor to sync
+        assert any(stat.S_ISDIR(mode) for mode in synced), "the endorsed dir was not synced"
+
+
+def test_a_record_on_an_event_loop_thread_never_syncs() -> None:
+    """A config load can reach record() from an async handler; no sync runs there."""
+    import asyncio
+
+    lp.record("config.json", _config(sandbox="strict"))  # directories exist first
+    synced: list[int] = []
+
+    async def _on_loop() -> None:
+        lp.record("config.json", _config(sandbox="off"))
+
+    with patch_on_this_thread("os.fsync", side_effect=synced.append):
+        asyncio.run(_on_loop())
+    assert synced == []
+    assert lp.endorsed_bytes("config.json") == _config(sandbox="off")
 
 
 def test_a_file_with_no_copy_is_served_as_written_until_the_gateway_saves_it(

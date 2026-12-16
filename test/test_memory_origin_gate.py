@@ -501,7 +501,8 @@ async def _learn_add(
     state = MagicMock()
     state.conversation_log = ConversationLog()
     state._background_tasks = set()
-    state._slots = {session: _Slot(messages, session)}
+    slot_name = session.removeprefix("dashboard:")
+    state._slots = {slot_name: _Slot(messages, session)}
     state._ws_clients = []
     state.owner_id = ""
     published = {"internal_auth": True} if internal else {}

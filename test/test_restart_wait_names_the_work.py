@@ -420,6 +420,16 @@ def test_the_counts_are_the_sum_of_the_holders(orch, clock):
     assert quiescence.work_holders.counts(held) == orch._in_flight_work_counts() == (1, 6)
 
 
+def test_active_portability_imports_are_counted_as_background(orch, monkeypatch):
+    from kiro_crew.dashboard.handlers import portability
+
+    monkeypatch.setattr(portability, "_active_imports", 2)
+    imports = [h for h in orch._in_flight_work_census() if h.kind == "import"]
+    assert len(imports) == 1
+    assert imports[0].count == 2
+    assert imports[0].turn is False
+
+
 def test_an_orchestrator_with_no_named_census_still_answers_with_its_counts():
     stub = SimpleNamespace(
         _in_flight_work_counts=lambda: (2, 1), sessions=None, dashboard_state=None

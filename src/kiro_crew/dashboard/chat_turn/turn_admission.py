@@ -1180,6 +1180,9 @@ async def _turn_admit(turn: _ChatTurn) -> _Flow | None:
         turn.resumed = resumed
         turn._slim_resume_pending = bool(is_new and resumed)
         turn.client = client
+        from kiro_crew.dashboard.lesson_recovery import record_turn_owner
+
+        record_turn_owner(state, slot, session_key, client)
     except BaseException:
         state.sessions.release(session_key)
         raise

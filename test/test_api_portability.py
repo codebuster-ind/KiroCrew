@@ -36,6 +36,42 @@ def _handler_module():
     return importlib.import_module("kiro_crew.dashboard.handlers.portability")
 
 
+@pytest.mark.asyncio
+async def test_cancelled_import_stays_counted_until_its_worker_finishes(monkeypatch):
+    module = _handler_module()
+    monkeypatch.setattr(module, "_active_imports", 0)
+    loop = asyncio.get_running_loop()
+    started = asyncio.Event()
+    release = threading.Event()
+
+    def apply():
+        loop.call_soon_threadsafe(started.set)
+        assert release.wait(60), "import worker was not released"
+
+    task = asyncio.create_task(module._apply_tracked_import(apply))
+    try:
+        await await_until(started, what="import worker start")
+        assert module.active_import_count() == 1
+        task.cancel()
+        turn = asyncio.Event()
+        loop.call_soon(turn.set)
+        await await_until(turn, what="cancellation delivery")
+        assert not task.done()
+        assert module.active_import_count() == 1
+        release.set()
+        with pytest.raises(asyncio.CancelledError):
+            await await_until(task, what="cancelled import drain")
+        assert module.active_import_count() == 0
+    finally:
+        release.set()
+        if not task.done():
+            task.cancel()
+            try:
+                await await_until(task, what="import cleanup")
+            except asyncio.CancelledError:
+                pass
+
+
 class _OwnerState:
     """The one gateway-state field the shared owner gate reads."""
 
@@ -559,6 +595,45 @@ async def test_import_refuses_a_bad_agent_template_pick(picked: str) -> None:
 
     assert response.status == 400
     assert body["code"] == "invalid_agent_templates"
+
+
+@pytest.mark.asyncio
+async def test_import_refuses_a_bad_command_confirmation() -> None:
+    module = _handler_module()
+    async with TestClient(TestServer(_make_app(module))) as client:
+        response = await client.post(
+            "/api/portability/import",
+            params={"confirm_agent_commands": "../escape"},
+            data=_zip_upload(),
+            headers={"X-Test-User": "owner"},
+        )
+        body = await response.json()
+
+    assert response.status == 400
+    assert body["code"] == "invalid_agent_templates"
+    assert "confirm_agent_commands" in body["error"]
+
+
+@pytest.mark.asyncio
+async def test_import_star_confirms_every_picked_template(monkeypatch) -> None:
+    module = _handler_module()
+    seen: dict = {}
+
+    def fake_apply(zip_path, mode, **kwargs):
+        seen.update(kwargs)
+        return {"items": []}
+
+    monkeypatch.setattr(module, "apply_import_zip", fake_apply)
+    monkeypatch.setattr(module, "validate_import_zip", lambda p: (True, "", {"version": 2}))
+    async with TestClient(TestServer(_make_app(module))) as client:
+        await client.post(
+            "/api/portability/import",
+            params={"agent_templates": "a,b", "confirm_agent_commands": "*"},
+            data=_zip_upload(),
+            headers={"X-Test-User": "owner"},
+        )
+
+    assert seen.get("confirmed_agent_templates") == ("a", "b")
 
 
 @pytest.mark.asyncio

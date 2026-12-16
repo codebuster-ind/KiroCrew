@@ -13,6 +13,7 @@ expected contract.
 from __future__ import annotations
 
 import os
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 from urllib.parse import urlencode
 
@@ -166,9 +167,14 @@ class TestLibraryPruning:
         assert os.path.join("code", "target.txt") in rels
         for top in ("Music", "Pictures", "Library"):
             assert not any(r.split(os.sep)[0] == top for r in rels)
-            assert not any(
-                os.path.relpath(p, tmp_path).split(os.sep)[0] == top for p in listed
-            ), f"{top} was listed from a $HOME root"
+            for path in listed:
+                try:
+                    relative = Path(path).relative_to(tmp_path)
+                except ValueError:
+                    continue  # Another thread may list a path on a different drive.
+                assert (
+                    not relative.parts or relative.parts[0] != top
+                ), f"{top} was listed from a $HOME root"
 
 
 class TestFileIndexPruning:

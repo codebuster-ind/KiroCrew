@@ -27,6 +27,7 @@ if TYPE_CHECKING:
         _HOOK_STREAM_CAP_BYTES,
         _HOOK_TRUNCATION_MARKER,
         _HOOKS_FILE,
+        _WINDOWS_CMD_LINE_MAX,
         HOOK_EVENT_AGENT_SPAWN,
         HOOK_EVENT_POST_TOOL_USE,
         HOOK_EVENT_PRE_TOOL_USE,
@@ -35,8 +36,8 @@ if TYPE_CHECKING:
         HOOK_EVENTS_ALL,
         HOOK_EVENTS_KAS_ONLY,
         ScriptHook,
+        _apply_scope,
         _audit_governance_hook_decision,
-        _coerce_bool,
         _communicate_capped,
         _context_matches,
         _decode_capped,
@@ -54,74 +55,6 @@ if TYPE_CHECKING:
         validate_hook_fields,
         webhooks,
     )
-
-
-def _apply_scope(hook: Any, data: dict, *, confirmed_folder: bool = False) -> None:
-    """Set *hook*'s scope from the scope fields *data* names, validated and normalized.
-
-    A field *data* leaves out keeps its value, so an edit that does not touch the
-    scope keeps it. The folder is stored resolved, so the runner compares one
-    spelling of the tree.
-
-    With *confirmed_folder* the folder is one a person saw already resolved (a
-    ``hook.create`` card). It is resolved once, here, and the value that passed the
-    check is the value saved; a folder that now resolves elsewhere raises
-    :class:`~kiro_crew.hook_scope.FolderMoved` and nothing is set.
-    """
-    # The facade rebinds this function onto its own globals, so the helpers are
-    # read from their module at call time.
-    from kiro_crew.hook_scope import FolderMoved, normalize_folder, validate_scope
-
-    if "scope_bot" in data:
-        bot = "" if data["scope_bot"] is None else data["scope_bot"]
-        validate_scope(bot, "")
-        hook.scope_bot = bot
-    if "scope_folder" in data:
-        folder = "" if data["scope_folder"] is None else data["scope_folder"]
-        validate_scope("", folder)
-        resolved = normalize_folder(folder)
-        if confirmed_folder and resolved != folder:
-            raise FolderMoved("the folder on the card now resolves to another path")
-        hook.scope_folder = resolved
-
-
-def _script_hook_enabled_from(data: dict) -> bool:
-    """Read a stored ``enabled`` without the ``bool("false")`` trap (``ScriptHook.from_dict``).
-
-    hooks.json is hand-editable. A real bool and the ``_coerce_bool``
-    spellings (``"false"``, ``"off"``, ``"1"``, ...) map to their value. A
-    JSON integer maps like its string spelling (``0`` off, any other int on),
-    because a hand edit writes ``0`` as naturally as ``"0"``. ``null`` and an
-    empty string load off, as they did before (both were falsy). An absent
-    key keeps the long-standing default of enabled.
-
-    Anything else (``"ture"``, ``"y"``, ``[1]``, ``1.0``, and a whitespace-only
-    string such as ``"   "`` or a non-breaking space, which was truthy before)
-    loads ENABLED, with a warning naming the hook. Off is not a safe guess: a
-    PreToolUse hook is a deny gate, so reading a typo as off would silently
-    drop it. Refusing the entry is not safe either: the gateway's registered
-    store skips an entry it cannot load, so the gate would stop there too. On
-    keeps the gate running in every process, and it is not a privilege gain:
-    whoever can write hooks.json can write a real ``true``.
-    """
-    if "enabled" not in data:
-        return True
-    raw = data["enabled"]
-    if isinstance(raw, int) and not isinstance(raw, bool):
-        return raw != 0
-    if raw is None or raw == "":
-        return False
-    # ``_coerce_bool`` holds the one list of spellings; a value it does not
-    # recognise is the one whose answer depends on the default it is given.
-    value = _coerce_bool(raw, default=True)
-    if not value or _coerce_bool(raw, default=False):
-        return value
-    logger.warning(
-        "Script hook %r has an unrecognised 'enabled' value (%s); loading it enabled",
-        str(data.get("id", ""))[:64],
-        type(raw).__name__,
-    )
-    return True
 
 
 def _hook_path(inherited: str) -> str:
@@ -212,6 +145,12 @@ class ScriptHookResult:
     from_spec: bool = False
     #: The command string this run spawned, set when it ran to an exit; empty otherwise.
     command: str = ""
+    #: The hook's command never ran because its line is over cmd.exe's limit
+    #: (Windows): too long to spawn, or refused by cmd.exe after ``%VAR%``
+    #: expansion (exit 1). A PreToolUse guard that never ran gave no verdict,
+    #: so a spec hook blocks on it as on a refusal, rather than warning as on
+    #: a crash.
+    not_started: bool = False
 
     @property
     def blocked(self) -> bool:
@@ -233,11 +172,12 @@ class ScriptHookResult:
         tool call. A spec hook a policy refused to run (governance or the shell
         deny list) blocks too: it carries exit 2, and the guard its author wrote
         never gave a verdict, so letting the tool run would skip it unseen. The
-        refusal is the block's reason (:attr:`failure_detail`).
+        refusal is the block's reason (:attr:`failure_detail`). So does one that
+        never started (:attr:`not_started`), for the same reason.
         """
         if not self.from_spec:
             return self.exit_code != 0
-        return self.exit_code == 2
+        return self.exit_code == 2 or self.not_started
 
     @property
     def failure_detail(self) -> str:
@@ -247,6 +187,24 @@ class ScriptHookResult:
         if self.stderr:
             return self.stderr[-200:]
         return f"exited with code {self.exit_code}"
+
+
+def _windows_code_units(text: str) -> int:
+    """The UTF-16 units Windows uses to measure a command line."""
+    return len(text.encode("utf-16-le", errors="surrogatepass")) // 2
+
+
+def _windows_command_limit() -> int | None:
+    """The longest hook command cmd.exe runs, or ``None`` off Windows.
+
+    cmd.exe's line limit less the ``%ComSpec% /c ""`` wrapper
+    ``create_subprocess_shell`` puts around the command.
+    """
+    if not platform_compat.IS_WINDOWS:
+        return None
+    # The name ``subprocess`` reads for the shell; unset, the longer default path.
+    comspec = os.environ.get("COMSPEC") or r"C:\Windows\System32\cmd.exe"
+    return _WINDOWS_CMD_LINE_MAX - _windows_code_units(f'{comspec} /c ""')
 
 
 async def run_script_hook(
@@ -403,6 +361,31 @@ async def run_script_hook(
                 refused=True,
                 duration_ms=int((time.monotonic() - start) * 1000),
             )
+    # After governance and the deny list, so a policy refusal still blocks as
+    # it does on every platform: on Windows a line over cmd.exe's limit would
+    # be refused unrun, so it is not spawned and reads as not started.
+    limit = _windows_command_limit()
+    command_units = _windows_code_units(hook.command or "") if limit is not None else 0
+    if limit is not None and command_units > limit:
+        detail = (
+            f"command is {len(hook.command):,} characters ({command_units:,} UTF-16 units), "
+            "over cmd.exe's "
+            f"{limit:,}-character line limit on Windows; move it into a script "
+            "file and call that from the hook"
+        )
+        hook.last_run = time.time()
+        hook.last_status = "error"
+        hook.last_error = detail
+        hook.run_count += 1
+        return ScriptHookResult(
+            hook_id=hook.id,
+            hook_name=hook.name,
+            event=hook.event,
+            error=f"hook command did not start: {detail}",
+            exit_code=1,
+            duration_ms=int((time.monotonic() - start) * 1000),
+            not_started=True,
+        )
     # Build hook event JSON for STDIN
     if hook_event is None:
         hook_event = {"hook_event_name": firing_event, "cwd": os.getcwd()}
@@ -639,6 +622,22 @@ async def run_script_hook(
             hook.last_status = "error"
             hook.last_error = stderr_safe or f"Exited with code {exit_code}"
         hook.run_count += 1
+        # cmd.exe refused the line as too long (exit 1): "The command line is
+        # too long." for the line it was given, "The input line is too long."
+        # once a ``%VAR%`` expands past its limit. The command never ran. Only
+        # these: any other exit is the command's own and keeps the
+        # warn-and-allow rule.
+        # shortcut: matched on cmd.exe's English message only; on a localized
+        # Windows such a hook warns and the tool runs. A literal line over the
+        # limit is caught before the spawn in every language.
+        not_started = (
+            platform_compat.IS_WINDOWS
+            and exit_code == 1
+            and any(
+                refusal in stderr_text.lower()
+                for refusal in ("the command line is too long", "the input line is too long")
+            )
+        )
         return ScriptHookResult(
             hook_id=hook.id,
             hook_name=hook.name,
@@ -646,8 +645,14 @@ async def run_script_hook(
             stdout=stdout_safe,
             stderr=stderr_safe_full,
             exit_code=exit_code,
+            error=(
+                f"hook command did not start (exit {exit_code}): {stderr_safe}"
+                if not_started
+                else ""
+            ),
             duration_ms=elapsed,
             command=command,
+            not_started=not_started,
         )
     except asyncio.CancelledError:
         # A cancelled caller (a torn-down session, a cancelled turn) must not leave
@@ -732,6 +737,9 @@ class ScriptHookStore:
         # hook the file holds, so ``_write_hooks_file`` refuses while it is set and
         # each mutation reloads first (``_atomic_mutation``).
         self._load_failed = False
+        # Why the last load failed, for the message a refused read or write carries.
+        # ``None`` whenever ``_load_failed`` is False.
+        self._load_error: str | None = None
         # Mutations are offloaded with asyncio.to_thread (the persistence takes a
         # file lock and fsyncs, which must not block the loop) rather than being
         # implicitly serialised on the single event-loop thread, so two of them can
@@ -745,15 +753,37 @@ class ScriptHookStore:
         if load:
             self._load()
 
+    def _mark_load_failed(self, error: str) -> None:
+        """Record a load that could not read or represent the file.
+
+        No hook is served from a failed load, so the in-memory set is emptied in the
+        same step that records the failure. ``fire`` reads ``_hooks`` without the
+        mutex, so each collection is replaced by assignment, never filled in place.
+        """
+        self._hooks = {}
+        self._unparsed_hook_entries = []
+        self._load_failed = True
+        self._load_error = error
+
     def _load(self) -> None:
-        if not self._path.exists():
-            return
+        self._load_error = None
         try:
             # Bytes: json.loads detects UTF-8 (BOM or not), UTF-16 and UTF-32.
             data = json.loads(self._path.read_bytes())
-        except (ValueError, OSError) as exc:
-            logger.warning("Failed to load hooks: %s", exc)
-            self._load_failed = True
+        except FileNotFoundError:
+            self._hooks = {}
+            self._unparsed_hook_entries = []
+            return
+        except OSError as exc:
+            # The full exception goes to the server log. The 503 body gets only the OS
+            # reason: ``str(exc)`` for an OSError carries ``exc.filename``, the full
+            # path (``Path.read_bytes`` sets it), which names the user's home dir.
+            logger.warning("Failed to load hooks from %s: %s", self._path.name, exc)
+            self._mark_load_failed(exc.strerror or type(exc).__name__)
+            return
+        except ValueError as exc:
+            logger.warning("Failed to load hooks from %s: %s", self._path.name, exc)
+            self._mark_load_failed(str(exc))
             return
         self._load_data(data)
 
@@ -770,15 +800,21 @@ class ScriptHookStore:
         # `_write_hooks_file` validates the locked, current bytes and refuses any
         # mutation rather than overwriting data the store cannot preserve.
         if not isinstance(data, dict):
-            logger.warning("Failed to load hooks: root is not an object")
-            self._load_failed = True
+            logger.warning("Failed to load hooks from %s: root is not an object", self._path.name)
+            self._mark_load_failed("root is not an object")
             return
         hooks_data = data.get("hooks", [])
         if not isinstance(hooks_data, list):
-            logger.warning("Failed to load hooks: hooks collection is not a list")
-            self._load_failed = True
+            logger.warning(
+                "Failed to load hooks from %s: hooks collection is not a list", self._path.name
+            )
+            self._mark_load_failed("hooks collection is not a list")
             return
 
+        # Built locally and published in one assignment each at the end, so a concurrent
+        # ``fire`` (it reads ``_hooks`` without the mutex) never sees a half-filled set.
+        parsed_hooks: dict[str, ScriptHook] = {}
+        unparsed_entries: list[object] = []
         for h in hooks_data:
             try:
                 if not isinstance(h, dict):
@@ -807,11 +843,13 @@ class ScriptHookStore:
                     )
                 # Keep insertion inside the per-entry guard: a hand-edited ID
                 # can be an unhashable list/dict even when from_dict succeeds.
-                self._hooks[hook.id] = hook
+                parsed_hooks[hook.id] = hook
             except Exception:
                 logger.warning("Skipping unparseable hook entry", exc_info=True)
-                self._unparsed_hook_entries.append(h)
+                unparsed_entries.append(h)
                 continue
+        self._hooks = parsed_hooks
+        self._unparsed_hook_entries = unparsed_entries
 
     def _save(self) -> None:
         self._write_hooks_file(
@@ -883,6 +921,42 @@ class ScriptHookStore:
     def list_all(self) -> list[ScriptHook]:
         return list(self._hooks.values())
 
+    def list_all_strict(self) -> list[ScriptHook]:
+        """Every hook, or :class:`webhooks.WebhookStoreUnreadable` while the file cannot be loaded.
+
+        ``list_all`` answers an empty list for an unreadable file, which reads as
+        "no hooks". A failed load is retried here (as a mutation retries it), so a
+        repaired file is served without a restart; a file that is still unreadable is
+        refused rather than reported as empty. Reads the file when a load has failed,
+        so callers run it off the event loop.
+        """
+        with self._mutex:
+            if self._load_failed:
+                self._reload_failed_load_locked()
+            if self._load_failed:
+                detail = f": {self._load_error}" if self._load_error else ""
+                raise webhooks.WebhookStoreUnreadable(
+                    f"{self._path.name} could not be loaded{detail}"
+                )
+            return list(self._hooks.values())
+
+    def _reload_failed_load_locked(self) -> None:
+        """Retry a load that failed, starting from an empty in-memory set.
+
+        Callers hold ``self._mutex``. On success ``_load_failed`` is False; when the
+        file still cannot be loaded it stays True, and an exception from the load
+        leaves it True so the next call retries again.
+        """
+        self._hooks = {}
+        self._unparsed_hook_entries = []
+        self._load_failed = False
+        self._load_error = None
+        try:
+            self._load()
+        except BaseException:
+            self._load_failed = True
+            raise
+
     def get(self, hook_id: str) -> ScriptHook | None:
         return self._hooks.get(hook_id)
 
@@ -908,14 +982,7 @@ class ScriptHookStore:
         changes anything. Callers hold ``self._mutex``.
         """
         if self._load_failed:
-            self._hooks = {}
-            self._unparsed_hook_entries = []
-            self._load_failed = False
-            try:
-                self._load()
-            except BaseException:
-                self._load_failed = True
-                raise
+            self._reload_failed_load_locked()
             if self._load_failed:
                 raise webhooks.WebhookStoreUnreadable(
                     f"{self._path.name} could not be loaded; refusing to overwrite it "

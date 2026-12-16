@@ -22,6 +22,7 @@ from aiohttp.test_utils import TestClient, TestServer
 from ephemeral_sessions_helpers import (
     _make_app,
     _make_state,
+    attest_evicted_turn,
 )
 
 # ── Helpers ──
@@ -97,12 +98,15 @@ class TestSessionSlotRecovery:
         state = _make_state(tmp_path)
         # Slot was evicted — state._slots is empty — but JSONL exists.
         self._write_sessions_jsonl(tmp_path, "1776000000.123456")
+        headers, _provider = attest_evicted_turn(
+            state, tmp_path, monkeypatch, "dashboard:1776000000.123456"
+        )
 
         async with TestClient(TestServer(_make_app(state))) as client:
             resp = await client.post(
                 "/api/lessons",
                 json={"rule": "remember this", "category": "knowledge"},
-                headers={"X-Session-Key": "dashboard:1776000000.123456"},
+                headers=headers,
             )
             assert resp.status == 200
 
@@ -119,12 +123,15 @@ class TestSessionSlotRecovery:
         )
         state = _make_state(tmp_path)
         self._write_sessions_jsonl(tmp_path, "dashboard_chat-1-1776000000")
+        headers, _provider = attest_evicted_turn(
+            state, tmp_path, monkeypatch, "dashboard:chat-1-1776000000"
+        )
 
         async with TestClient(TestServer(_make_app(state))) as client:
             resp = await client.post(
                 "/api/lessons",
                 json={"rule": "remember this", "category": "knowledge"},
-                headers={"X-Session-Key": "dashboard:chat-1-1776000000"},
+                headers=headers,
             )
             assert resp.status == 200
 
@@ -198,6 +205,83 @@ class TestSessionSlotRecovery:
             assert resp.status == 400
             data = await resp.json()
             assert data["error"] == "unknown session"
+
+    @pytest.mark.asyncio
+    async def test_learn_add_allowed_for_stateless_cron_run(self, tmp_path, monkeypatch):
+        """A stateless cron run keys ``cron:{job}:{run}`` and persists as
+        ``cron_{job}_{run}.jsonl``. The gate folds the inner colon for the probe,
+        so the run is recognised instead of answered ``unknown_session``."""
+        monkeypatch.setattr("kiro_crew.dashboard.state.config_dir", lambda: tmp_path)
+        monkeypatch.setattr("pathlib.Path.home", lambda: tmp_path)
+        monkeypatch.setattr(
+            "kiro_crew.dashboard.handlers.cron._get_memory",
+            MagicMock(return_value=MagicMock(vector_store=None)),
+        )
+        state = _make_state(tmp_path)
+        self._write_sessions_jsonl(tmp_path, "cron_4a93946d_24e36125")
+
+        async with TestClient(TestServer(_make_app(state))) as client:
+            resp = await client.post(
+                "/api/lessons",
+                json={"rule": "remember this", "category": "knowledge"},
+                headers={"X-Session-Key": "cron:4a93946d:24e36125"},
+            )
+            assert resp.status == 200
+
+    @pytest.mark.asyncio
+    async def test_learn_add_rejects_stateless_cron_key_without_jsonl(self, tmp_path, monkeypatch):
+        """The fold only lets the probe find a transcript that exists: a
+        stateless-shaped key whose run left no transcript is still unknown, even
+        beside another run's transcript of the same job."""
+        monkeypatch.setattr("kiro_crew.dashboard.state.config_dir", lambda: tmp_path)
+        monkeypatch.setattr("pathlib.Path.home", lambda: tmp_path)
+        state = _make_state(tmp_path)
+        self._write_sessions_jsonl(tmp_path, "cron_4a93946d_24e36125")
+
+        async with TestClient(TestServer(_make_app(state))) as client:
+            resp = await client.post(
+                "/api/lessons",
+                json={"rule": "remember this", "category": "knowledge"},
+                headers={"X-Session-Key": "cron:4a93946d:forged"},
+            )
+            assert resp.status == 400
+            data = await resp.json()
+            assert data["code"] == "unknown_session"
+
+    @pytest.mark.asyncio
+    async def test_stateless_cron_key_does_not_match_a_dashboard_transcript(
+        self, tmp_path, monkeypatch
+    ):
+        monkeypatch.setattr("kiro_crew.dashboard.state.config_dir", lambda: tmp_path)
+        monkeypatch.setattr("pathlib.Path.home", lambda: tmp_path)
+        state = _make_state(tmp_path)
+        self._write_sessions_jsonl(tmp_path, "dashboard_4a93946d_24e36125")
+        async with TestClient(TestServer(_make_app(state))) as client:
+            resp = await client.post(
+                "/api/lessons",
+                json={"rule": "remember this", "category": "knowledge"},
+                headers={"X-Session-Key": "cron:4a93946d:24e36125"},
+            )
+            assert resp.status == 400
+            assert (await resp.json())["code"] == "unknown_session"
+
+    @pytest.mark.asyncio
+    async def test_folded_cron_key_does_not_match_a_dashboard_slot(self, tmp_path, monkeypatch):
+        """The fold is applied to the transcript probe only. A live dashboard slot
+        named ``{job}_{run}`` must not vouch for ``cron:{job}:{run}``."""
+        monkeypatch.setattr("kiro_crew.dashboard.state.config_dir", lambda: tmp_path)
+        monkeypatch.setattr("pathlib.Path.home", lambda: tmp_path)
+        state = _make_state(tmp_path)
+        state._slots["4a93946d_24e36125"] = MagicMock()
+        (tmp_path / ".kirocrew" / "sessions").mkdir(parents=True, exist_ok=True)
+
+        async with TestClient(TestServer(_make_app(state))) as client:
+            resp = await client.post(
+                "/api/lessons",
+                json={"rule": "remember this", "category": "knowledge"},
+                headers={"X-Session-Key": "cron:4a93946d:24e36125"},
+            )
+            assert resp.status == 400
 
     @pytest.mark.asyncio
     async def test_learn_add_rejects_path_traversal_in_cron_slot_name(self, tmp_path, monkeypatch):
@@ -645,12 +729,13 @@ class TestArchivedRestrictedSessionRecovery:
         )
         state = _make_state(tmp_path)
         self._archive(tmp_path, "p1", "persistent")
+        headers, _provider = attest_evicted_turn(state, tmp_path, monkeypatch, "dashboard:p1")
 
         async with TestClient(TestServer(_make_app(state))) as client:
             resp = await client.post(
                 "/api/lessons",
                 json={"rule": "legitimate lesson", "category": "knowledge"},
-                headers={"X-Session-Key": "dashboard:p1"},
+                headers=headers,
             )
             assert resp.status == 200, await resp.text()
 

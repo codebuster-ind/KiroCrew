@@ -19,6 +19,7 @@ from aiohttp.multipart import BodyPartReader
 from kiro_crew import pinned_fs, platform_compat
 from kiro_crew.config.paths import kiro_agents_dir
 from kiro_crew.dashboard import part_stream
+from kiro_crew.dashboard.chat_utils import drained_to_thread
 from kiro_crew.dashboard.folder_portability import live_folder_merge
 from kiro_crew.dashboard.handlers._shared import open_multipart, require_owner_dashboard_request
 from kiro_crew.dashboard.side_readonly_spec import _home_relative
@@ -38,6 +39,24 @@ from kiro_crew.snapshot import NamedStoresInUse, SourceComponentUnsound
 from kiro_crew.staging import IMPORT_STAGING_DIRNAME, staging_dir
 
 logger = logging.getLogger(__name__)
+
+_active_imports: int = 0
+
+
+def active_import_count() -> int:
+    """Return the number of dashboard portability imports currently running."""
+    return _active_imports
+
+
+async def _apply_tracked_import(fn, /, *args, **kwargs):
+    """Keep the import counted until its worker has actually finished."""
+    global _active_imports
+    _active_imports += 1
+    try:
+        return await drained_to_thread(functools.partial(fn, *args, **kwargs))
+    finally:
+        _active_imports -= 1
+
 
 #: Pieces buffered between the (threaded) zip builder and the async response write
 #: loop. With the per-piece byte cap below, depth x cap bounds the bytes the queue
@@ -147,17 +166,18 @@ _MAX_PICKED_TEMPLATES = 200
 
 
 def _requested_agent_templates(
-    request: web.Request,
+    request: web.Request, param: str = "agent_templates"
 ) -> tuple[tuple[str, ...], web.Response | None]:
     """The ``?agent_templates=`` pick: comma-separated bundled template names to
     install. Absent or empty installs none; a name that is not a plain file name is
-    refused rather than dropped."""
-    raw = request.query.get("agent_templates", "")
+    refused rather than dropped. ``?confirm_agent_commands=`` is read the same way:
+    the picked templates whose MCP server and hook commands the user allowed."""
+    raw = request.query.get(param, "")
     names = tuple(name for name in raw.split(",") if name) if raw else ()
     if len(names) > _MAX_PICKED_TEMPLATES or not all(is_agent_template_stem(n) for n in names):
         return (), web.json_response(
             {
-                "error": "agent_templates must name bundled templates",
+                "error": f"{param} must name bundled templates",
                 "code": "invalid_agent_templates",
             },
             status=400,
@@ -583,6 +603,14 @@ async def api_portability_import(request: web.Request) -> web.Response:
     picked_templates, bad = _requested_agent_templates(request)
     if bad is not None:
         return bad
+    # ``*`` confirms every picked template, so the request target stays as short as the
+    # pick: 200 names already near the gateway's request-line limit cannot be sent twice.
+    if request.query.get("confirm_agent_commands") == "*":
+        confirmed_templates = picked_templates
+    else:
+        confirmed_templates, bad = _requested_agent_templates(request, "confirm_agent_commands")
+        if bad is not None:
+            return bad
 
     zip_path, err_resp = await _read_upload_file(request)
     if err_resp is not None:
@@ -622,7 +650,7 @@ async def api_portability_import(request: web.Request) -> web.Response:
         # The running gateway's notification-settings store, so restored mutes apply at
         # once instead of being written back over by its in-memory copy.
         channel_settings = getattr(request.app.get("state"), "notification_channel_settings", None)
-        summary = await asyncio.to_thread(
+        summary = await _apply_tracked_import(
             apply_import_zip,
             zip_path,
             mode,
@@ -630,6 +658,7 @@ async def api_portability_import(request: web.Request) -> web.Response:
             folder_merge=live_folder_merge(request.app.get("state"), asyncio.get_running_loop()),
             memory_only=memory_only or manifest_is_memory_only(manifest),
             **({"agent_templates": picked_templates} if picked_templates else {}),
+            **({"confirmed_agent_templates": confirmed_templates} if confirmed_templates else {}),
         )
 
         # `staging` is recorded here, not only returned. Nothing renders it, and

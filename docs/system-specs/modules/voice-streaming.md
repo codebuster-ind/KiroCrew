@@ -226,6 +226,9 @@ any chunk count (Windows refuses one over 32,767 characters). When the stitch
 fails (no ffmpeg, a non-zero exit, a timeout), every chunk has still been sent, so
 `voice_complete` is broadcast without `audio` or `audioMime`, a WARNING is
 logged, and the HTTP response is unchanged.
+The stitch looks in trusted directories first. On Windows its fallback searches only
+absolute PATH entries, so Windows' implicit current-directory lookup cannot run a
+different executable; on POSIX the existing PATH lookup is unchanged.
 When a voice child (the stitch's ffmpeg, a built-in engine, the system voice
 probe, the Polly `aws` call for synthesis or the voice list) is cancelled or
 passes its timeout (30 s for the stitch and Polly synthesis, 15 s for the

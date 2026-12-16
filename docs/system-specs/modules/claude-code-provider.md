@@ -260,7 +260,14 @@ re-read. A session whose own build failed, or a seed another data home wrote, ha
 copy read as the project's: carried inline, so on Windows such a session can fail to
 start. A Side Chat's seed carries them, so its seed matches a sibling's, while its
 envelope and its inline settings carry its own deny rules for the same paths instead.
-Pinned by `test/test_claude_credential_ask_rules.py`.
+The project's own rules are never dropped, so when the exclusion's inline settings, a
+Side Chat's deny rules included, still pass `_CLAUDE_INLINE_SETTINGS_ARGV_CEILING` on an
+adapter below `CLAUDE_ACP_STDIN_SETTINGS_MIN_VERSION` (or one that reported no version),
+the exclusion is refused: the session runs without Crew's MCP tools and its withheld
+reason names the file and its rule count, rather than failing every spawn with `E2BIG`.
+The ceiling applies on Linux and Windows; macOS has no corresponding per-argument limit.
+Pinned by `test/test_claude_credential_ask_rules.py` and
+`test/test_claude_inline_settings_ceiling.py`.
 
 Claude's file-edit tools also ask before they write one of Crew's static write-protected
 home rows. Every seed carries, after the credential-path rules, a `permissions.ask` rule
@@ -2316,7 +2323,9 @@ directory with every character that is not an ASCII letter or digit replaced by
 - the subagent tombstone prune (`subagent_persistence._cleanup_session_files_sync`
   for `PROVIDER_LABEL_CLAUDE`, using the gateway-recorded cleanup cwd);
 - `spawn_release` (`ContinuationCoordinator._release_disk_sync`, reading the cwd
-  from the trusted cleanup identity record).
+  from the trusted cleanup identity record), unless another run folder of the
+  conversation records the session in the same project directory: it is then left
+  to the prune of the last such folder ([subagent](subagent.md)).
 
 The root is `CLAUDE_CONFIG_DIR`, else `~/.claude` (`claude_settings_sources.claude_config_dir`),
 read in the gateway because the child inherits its environment. A session id that

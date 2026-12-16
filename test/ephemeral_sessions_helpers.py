@@ -8,6 +8,7 @@ both import them.
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 from aiohttp import web
@@ -58,3 +59,39 @@ def _make_app(state):
     app.router.add_post("/api/lessons", api_lessons_create)
     app.router.add_delete("/api/lessons", api_lessons_delete)
     return app
+
+
+def sign_turn_token(tmp_path, monkeypatch, key):
+    """Publish a signed session identity under this test's data home."""
+    from kiro_crew import session_pid_sig, session_token_sig
+
+    identity_dir = tmp_path / "session-identity"
+    identity_dir.mkdir(exist_ok=True)
+    hmac_key = identity_dir / "sel_hmac.key"
+    hmac_key.write_bytes(b"\x01" * 32)
+    monkeypatch.setattr(session_token_sig, "config_dir", lambda: identity_dir)
+    monkeypatch.setattr(session_token_sig, "sel_hmac_key_path", lambda: hmac_key)
+    monkeypatch.setattr(session_pid_sig, "sel_hmac_key_path", lambda: hmac_key)
+    monkeypatch.setattr(session_pid_sig, "_sel_hmac_key_bytes", lambda: None)
+    token = "a" * 64
+    session_token_sig.publish_session_token(token, key)
+    return token
+
+
+def attest_evicted_turn(state, tmp_path, monkeypatch, key, *, app=""):
+    """Make a gateway-owned provider and signed token, then evict its slot."""
+    from kiro_crew.dashboard.lesson_recovery import record_turn_owner
+    from kiro_crew.dashboard.state import _ChatSlot
+    from kiro_crew.providers.acp import AcpProvider
+
+    token = sign_turn_token(tmp_path, monkeypatch, key)
+    provider = object.__new__(AcpProvider)
+    provider._client = SimpleNamespace(session_identity_token=token)
+    provider.owning_app = app
+    state.sessions.get_provider = MagicMock(return_value=provider)
+    slot = _ChatSlot(key.removeprefix("dashboard:"))
+    slot._app = app
+    state._slots[slot.key] = slot
+    record_turn_owner(state, slot, key, provider)
+    state._slots.pop(slot.key)
+    return {"X-Session-Key": key, "X-Session-Token": token}, provider

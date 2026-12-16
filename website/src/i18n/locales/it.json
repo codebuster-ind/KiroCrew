@@ -5585,6 +5585,7 @@
       "registry_host_not_found": "{{host}} non trovato per {{names}}. Connettiti alla tua VPN o controlla la rete, poi riprova.",
       "registry_unreachable": "Impossibile raggiungere {{names}}. Controlla la rete, la VPN o il proxy, poi riprova.",
       "registry_host_key_untrusted": "Questo computer non considera attendibile la chiave host SSH di {{host}}, quindi non è stato possibile recuperare {{names}}. Esegui una volta ssh {{host}} in un terminale per aggiungere o correggere la sua voce in ~/.ssh/known_hosts, poi riprova.",
+      "registry_no_access": "L'account che questo computer usa per {{host}} non ha accesso in lettura a {{names}}. Chiedi l'accesso in lettura e riprova.",
       "registry_gh_missing": "{{names}} si trova nel repository GitHub privato {{repo}}. Installa GitHub CLI (gh) sul computer che esegue {{productName}}, accedi con un account che può leggere {{repo}} e riprova. {{productName}} usa l'accesso GitHub di quel computer.",
       "registry_gh_signed_out": "Accedi a GitHub CLI (gh) sul computer che esegue {{productName}}, con un account che può leggere {{repo}}, e riprova. {{names}} si trova in quel repository privato, e {{productName}} usa l'accesso GitHub di quel computer.",
       "registry_gh_no_access": "L'accesso GitHub CLI (gh) sul computer che esegue {{productName}} non può leggere {{repo}}, quindi non è stato possibile recuperare {{names}}. Accedi lì con un account che ha accesso e riprova.",
@@ -12108,7 +12109,11 @@
       "fork_point_forked_into": "Diramato in",
       "fork_point_continued_in": "Messaggi successivi diramati in",
       "fork_point_show_all": "Mostra tutto",
-      "fork_point_open": "Apri {{name}}"
+      "fork_point_open": "Apri {{name}}",
+      "external_prefill_body": "Questo prompt è stato precompilato da un link esterno. Conferma di averne verificato il contenuto prima di inviarlo.",
+      "external_prefill_close": "Chiudi",
+      "external_prefill_submit": "Invia",
+      "external_prefill_title": "Controlla questo prompt"
     },
     "chatSidebar": {
       "sessions_settings": "Impostazioni sessione…",
@@ -15442,6 +15447,10 @@
         "agent_template_skip_invalid": "illeggibile nell'archivio",
         "agent_template_skip_not_in_archive": "non presente in questo archivio",
         "agent_template_skip_unwritable": "impossibile scriverlo",
+        "archive_agent_template_commands": "Si avvia o si connette a questo all'avvio dell'agente",
+        "archive_agent_template_confirm": "Consenti a questo modello di eseguire questi comandi su questo computer",
+        "agent_template_skip_needs_confirmation": "comandi non confermati",
+        "import_needs_command_confirmation": "Seleziona «Consenti a questo modello…» sotto ogni modello selezionato per importare",
         "agent_template_skip_over_limit": "oltre il limite dell'archivio",
         "archive_agent_templates_more": "Modelli oltre il limite dell'archivio, non proposti: {{templates}}",
         "include_agent_templates_memory_hint": "Un'esportazione della memoria non include mai modelli di agente.",

@@ -416,6 +416,7 @@
    "kiro_crew.hook_runtime.internal_reads",
    "kiro_crew.hook_runtime.pinned_writes",
    "kiro_crew.hook_runtime.safe_reads",
+   "kiro_crew.hook_runtime.script_hook_config",
    "kiro_crew.hook_runtime.script_hooks",
    "kiro_crew.hook_runtime.script_validation",
    "kiro_crew.hook_runtime.search_targets",

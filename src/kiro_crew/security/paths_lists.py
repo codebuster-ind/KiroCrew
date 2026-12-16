@@ -15,6 +15,8 @@ gates read these lists, and this module imports no other part of the path floor.
 
 from __future__ import annotations
 
+import sys
+
 from kiro_crew.agent_sdk import host_auth, native_allow_stores
 from kiro_crew.apps import credential_masks
 from kiro_crew.identity_stores import AUTH_SQLITE_DB, AUTH_SQLITE_SIDECAR_SUFFIXES, fenced_home_dirs
@@ -53,6 +55,8 @@ _SENSITIVE_HOME_DIRS: list[str] = [
     ".ssh",
     ".gnupg",
     ".gpg",
+    # GnuPG for Windows' default home, ``%APPDATA%\gnupg``.
+    *(["AppData/Roaming/gnupg"] if sys.platform == "win32" else []),
     ".config/gcloud",
     ".azure",
     ".docker/config.json",

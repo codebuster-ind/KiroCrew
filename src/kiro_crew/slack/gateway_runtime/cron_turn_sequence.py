@@ -471,10 +471,15 @@ async def _cron_run_sequence(
                     # The previous run's result and the results the user
                     # acknowledged, both framed as data, ahead of the request.
                     _seq_prefix = cap.prior_result + cron_acked_items_context(job)
+                    from kiro_crew.cron_service.prompt_mention import expand_cron_prompt_mention
+
+                    expanded_msg = await expand_cron_prompt_mention(
+                        msg, step.cwd, job_id=job.id, job_name=job.name
+                    )
                     # Off-loop: build_message embeds the episodic query.
                     full_message, _ = await run_in_embed_pool(
                         self.ctx_builder.build_message,
-                        msg,
+                        expanded_msg,
                         is_new,
                         agent_session_key,
                         interactive=False,
@@ -489,6 +494,7 @@ async def _cron_run_sequence(
                         needs_reinjection=_seq_reinjection,
                         minimal_context=job.minimal_context,
                         request_prefix_context=_seq_prefix or None,
+                        skill_trigger_text=msg,
                     )
                     # The step agent's own spec hooks on a backend that never runs
                     # them (KAS): AgentSpawn and UserPromptSubmit before the prompt,
@@ -650,8 +656,15 @@ async def _cron_run_sequence(
                     if _seq_stopped:
                         _seq_stopped = f"Sequence step {agent!r}: {_seq_stopped}"
                 except Exception as _seq_exc:
-                    if _seq_reload_cause is None and _cron_turn_reloads(
-                        _seq_exc, prompt_dispatched=_seq_dispatched
+                    # As on the single-agent site, a step whose run the reaper or a
+                    # Cancel took is not run again: their kill is what made it raise.
+                    _seq_torn_down = self.cron_svc is not None and self.cron_svc.run_teardown(
+                        job.id
+                    ) in ("cancelled", "reaped")
+                    if (
+                        not _seq_torn_down
+                        and _seq_reload_cause is None
+                        and _cron_turn_reloads(_seq_exc, prompt_dispatched=_seq_dispatched)
                     ):
                         if acp_error_after_tool_activity(_seq_exc):
                             # Unlike the single-agent site, which re-runs on the
@@ -676,7 +689,9 @@ async def _cron_run_sequence(
                         )
                     # A re-run backs off too, as the single-agent site's re-entered
                     # turn does, while its own prompt has not gone out.
-                    elif _cron_turn_backs_off(job, _seq_exc, prompt_dispatched=_seq_dispatched):
+                    elif not _seq_torn_down and _cron_turn_backs_off(
+                        job, _seq_exc, prompt_dispatched=_seq_dispatched
+                    ):
                         job._transient_attempts = getattr(job, "_transient_attempts", 0) + 1  # type: ignore[attr-defined]
                         _seq_retry = "backoff"
                         logger.warning(

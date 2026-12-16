@@ -1125,6 +1125,7 @@ if TYPE_CHECKING:  # every owner-defined name in _EXPORTS, for type checkers and
         _HOME_TARGETS_TTL_COST_RATIO,
         _HOME_TARGETS_TTL_MAX_SECS,
         _HOME_TARGETS_TTL_SECS,
+        _IDENTITY_OVERRIDES,
         _OVERRIDE_ROOT_ENVS,
         _TTL_COST_RATIO_DEFAULT,
         _TTL_COST_RATIO_ENV,
@@ -1165,6 +1166,7 @@ if TYPE_CHECKING:  # every owner-defined name in _EXPORTS, for type checkers and
         caller_canonicalised,
     )
 if TYPE_CHECKING:  # names it serves from outside its owners, from their homes
+    from kiro_crew import identity_stores  # noqa: F401
     from kiro_crew.agent_sdk import (  # noqa: F401
         host_auth,
         native_allow_stores,

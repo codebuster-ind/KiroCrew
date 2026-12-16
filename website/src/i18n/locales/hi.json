@@ -5479,6 +5479,7 @@
       "registry_host_not_found": "{{names}} के लिए {{host}} नहीं मिला। अपने VPN से जुड़ो या अपना नेटवर्क जाँचो, फिर दोबारा कोशिश करो।",
       "registry_unreachable": "{{names}} तक नहीं पहुँच सके। अपना नेटवर्क, VPN या प्रॉक्सी जाँचो, फिर दोबारा कोशिश करो।",
       "registry_host_key_untrusted": "यह मशीन {{host}} की SSH होस्ट कुंजी पर भरोसा नहीं करती, इसलिए {{names}} नहीं लाया जा सका। टर्मिनल में एक बार ssh {{host}} चलाओ ताकि ~/.ssh/known_hosts में इसकी एंट्री जुड़ जाए या ठीक हो जाए, फिर दोबारा कोशिश करो।",
+      "registry_no_access": "यह मशीन {{host}} के लिए जो खाता इस्तेमाल करती है, उसके पास {{names}} पढ़ने की पहुँच नहीं है। पढ़ने की पहुँच माँगो, फिर दोबारा कोशिश करो।",
       "registry_gh_missing": "{{names}} निजी GitHub रिपॉज़िटरी {{repo}} में है। जिस कंप्यूटर पर {{productName}} चलता है, उस पर GitHub CLI (gh) इंस्टॉल करो और ऐसे खाते से साइन इन करो जो {{repo}} पढ़ सके, फिर दोबारा कोशिश करो। {{productName}} उसी कंप्यूटर के GitHub साइन-इन का उपयोग करता है।",
       "registry_gh_signed_out": "जिस कंप्यूटर पर {{productName}} चलता है, उस पर ऐसे खाते से GitHub CLI (gh) में साइन इन करो जो {{repo}} पढ़ सके, फिर दोबारा कोशिश करो। {{names}} उसी निजी रिपॉज़िटरी में है, और {{productName}} उसी कंप्यूटर के GitHub साइन-इन का उपयोग करता है।",
       "registry_gh_no_access": "जिस कंप्यूटर पर {{productName}} चलता है, उसका GitHub CLI (gh) साइन-इन {{repo}} नहीं पढ़ सकता, इसलिए {{names}} लाया नहीं जा सका। वहाँ ऐसे खाते से साइन इन करो जिसके पास पहुँच हो, फिर दोबारा कोशिश करो।",
@@ -11847,7 +11848,11 @@
       "fork_point_forked_into": "यहाँ फ़ोर्क किया गया",
       "fork_point_continued_in": "आगे के संदेश यहाँ फ़ोर्क किए गए",
       "fork_point_show_all": "सभी दिखाओ",
-      "fork_point_open": "{{name}} खोलो"
+      "fork_point_open": "{{name}} खोलो",
+      "external_prefill_body": "यह प्रॉम्प्ट किसी बाहरी लिंक से पहले से भरा गया था। सबमिट करने से पहले पक्का करो कि तुमने इसकी सामग्री देख ली है।",
+      "external_prefill_close": "बंद करो",
+      "external_prefill_submit": "सबमिट करो",
+      "external_prefill_title": "इस प्रॉम्प्ट को जाँचो"
     },
     "chatSidebar": {
       "sessions_settings": "सत्र सेटिंग्स…",
@@ -15057,6 +15062,10 @@
         "agent_template_skip_invalid": "आर्काइव में पढ़ा नहीं जा सका",
         "agent_template_skip_not_in_archive": "इस आर्काइव में नहीं है",
         "agent_template_skip_unwritable": "लिखा नहीं जा सका",
+        "archive_agent_template_commands": "एजेंट शुरू होने पर ये शुरू या कनेक्ट होते हैं",
+        "archive_agent_template_confirm": "इस टेम्पलेट को इस कंप्यूटर पर ये कमांड चलाने दो",
+        "agent_template_skip_needs_confirmation": "कमांड की पुष्टि नहीं हुई",
+        "import_needs_command_confirmation": "इम्पोर्ट करने के लिए चुने गए हर टेम्पलेट के नीचे “इस टेम्पलेट को… चलने दो” चुनो",
         "agent_template_skip_over_limit": "आर्काइव सीमा से ज़्यादा",
         "archive_agent_templates_more": "आर्काइव सीमा से ज़्यादा टेम्पलेट, जो नहीं दिखाए गए: {{templates}}",
         "include_agent_templates_memory_hint": "मेमोरी एक्सपोर्ट में एजेंट टेम्पलेट कभी नहीं जाते।",

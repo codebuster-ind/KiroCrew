@@ -380,7 +380,10 @@ copied into the learned search index. That reader compares the opened
 descriptor's real path with the requested path after resolving only the memory
 root's own spelling, so a store under a `$HOME` reached through a symlink
 (`/home/<user>` linking to `/local/home/<user>`) reads normally, while a link
-anywhere below the root, a leaf link and a hard link are still refused. A missing database is an explicit service
+anywhere below the root, a leaf link and a hard link are still refused. On macOS
+a real path that differs only in letter case (the data home's spelling against
+the on-disk one) is admitted only when `hooks._darwin_case_alias_matches` proves
+the expected name holds the opened inode. A missing database is an explicit service
 failure, never an empty learned store or a JSONL fallback.
 
 ### A store's three paths, and where the index actually lives
@@ -521,6 +524,12 @@ window (`range(lookback_days)`, default 181) and picks a rendering per day by ag
 | 61–180 days | Date + `#### ` count only | Existence marker: "something happened then" |
 | 181–364 days | Not read into context | Still on disk as a backup |
 | 365+ days | Deleted from disk by heartbeat prune | Too old to be worth the scan |
+
+Day summaries count timestamp lines as entries, so headings inside an entry do not
+split it. A legacy day or an unrecognized localized timezone uses the earlier
+splitter, keeping the decay bound even when another host wrote the stamps.
+Preference appends compare and swap the whole document and retry overlapping saves;
+semantic prefix searches treat wildcard characters in the prefix literally.
 
 V2 history reads select full daily content from `memory_history`, bounded to the
 newest 366 stored daily entries and 8 MiB per response, with no age cutoff or
@@ -8672,6 +8681,9 @@ its files untouched keeps its fingerprint and so its old index position until
 the file changes or the catalog is invalidated. A `skill://` mapping
 restricts availability, not eager body delivery. Directory, search, paginated
 list, exact reads and `$full/key` expansion resolve the same project-aware mapping.
+The agent editor resolves workspace-relative mappings against the requesting
+chat's project, or the active project when no chat is named. Saving a managed
+mapping keeps its relative URI so it continues to follow each chat's project.
 Unqualified `$leaf` fallback is permitted only when unique. External mapped files
 use stable `mapped/<path digest>/<leaf>` keys; a mapping cannot re-admit disabled
 apps or bypass the existing project consent boundary.
@@ -9234,6 +9246,17 @@ name is hex can shadow a 7-character prefix), the bundle is read from
 `.skill-import-source.json` records it beside the installed files. Nothing reads
 that record back, so upstream cannot change an imported skill; re-importing is the
 update path and goes through the same human-only gate.
+
+**A skills.sh install writes the files its preview fetched.** A skills.sh row names
+no commit (a `github` row pins one), so a skills.sh preview returns `bundle_sha256`, a
+sha256 over the ordered `(path, contents)` writes it fetched (a lone SKILL.md when the
+bundle came back empty), and the Add Skill modal sends it back with the install. An
+install whose own download hashes differently answers 409 `bundle_changed` and writes
+nothing; the modal reads the preview again before it offers Install and retains the
+last valid digest when that refresh fails. A change in file order also needs a fresh
+preview because colliding paths could otherwise install different contents. A request
+without the field installs as before, and the install's success audit event carries
+the digest of the files it fetched.
 
 **A bundle is complete or it is refused**, which is one rule covering every way a
 file could be left out: a failed fetch, a body that is not UTF-8, a per-file or
@@ -10608,10 +10631,11 @@ wedged owner frame still reads as a gate stall.
 | `pinned_writes` | The descriptor-pinned replace and its two entry points, including the compare-and-swap hash and the directory-fd-relative staged rename |
 | `internal_reads` | The edition registration seam, the fixed-path sensitive read and the two SEL audit entry points |
 | `script_validation` | The fail-soft timeout normalization and the raising field validator both store write paths share |
+| `script_hook_config` | Normalizes and validates a script hook's scope and stored enabled flag |
 | `stream_caps` | A hook's bounded output drain, the truncation-marking decode and the concurrent stdin/stdout/stderr exchange |
 | `hook_dispatch` | The global store accessors, the strict on-disk read a store-less process uses (a snapshot, so its fires never write their status back over a newer save), the informational tool-call fire, the PreToolUse block gate with the names a matcher meets, and `hook_tool_input`, the one builder of the `tool_input` a PreToolUse payload carries |
 | `hook_types` | The pipeline's value types: `HookResult`, the tool gate's verdict `ToolHookResult` (its constructors emit the approval-decision counter, which `test/metrics/test_business_counters.py` reads in this file), the rule dataclasses, `UserDeniedPattern`, and `HooksConfig` with its defensive parse of the `hooks` section |
-| `script_hooks` | Running script hooks: a hook process's environment (`_hook_subprocess_env`, the one reader of `_HOOK_BASE_ENV_KEYS`), one hook's sandboxed run (`run_script_hook`) and its `ScriptHookResult`, and `ScriptHookStore`, which persists the Hooks page's hooks, validates every edit and fires the hooks an event matches; it parses `hooks.json` from its bytes (as do the strict read in `hook_dispatch`, the import sanitizer and the restore's check of a bundle's copy before it installs it), so UTF-8 with or without a byte-order mark, UTF-16 (Windows PowerShell 5.1's default) and UTF-32 all load, and bytes none of those decode are a failed load; a store whose load could not read or represent `hooks.json` reloads from disk at its next edit and, while the file still cannot be loaded, refuses every save with `WebhookStoreUnreadable` (503 at the hooks routes) rather than writing its empty in-memory list over the file; `fire` sits beside `run_script_hook`, and `test_hook_events_kas_triggers` reads its source through the object |
+| `script_hooks` | Running script hooks: a hook process's environment (`_hook_subprocess_env`, the one reader of `_HOOK_BASE_ENV_KEYS`), one hook's sandboxed run (`run_script_hook`) and its `ScriptHookResult`, and `ScriptHookStore`, which persists the Hooks page's hooks, validates every edit and fires the hooks an event matches; it parses `hooks.json` from its bytes (as do the strict read in `hook_dispatch`, the import sanitizer and the restore's check of a bundle's copy before it installs it), so UTF-8 with or without a byte-order mark, UTF-16 (Windows PowerShell 5.1's default) and UTF-32 all load, and bytes none of those decode are a failed load; a store whose load could not read or represent `hooks.json` logs one `Failed to load hooks from hooks.json: <reason>` warning per load attempt and reloads from disk at its next edit or at `GET /api/hooks` (`list_all_strict`, run off the loop), so a repaired file is served without a restart, and that successful reload re-arms the stored hooks, including the `PreToolUse` guards; while the file still cannot be loaded, every save is refused with `WebhookStoreUnreadable` and the list answers 503 `store_unreadable` (at the hooks routes) rather than writing or serving an empty in-memory list; `list_all` (fire and the other non-strict readers) never reads the file and answers the in-memory hooks, which are empty while the file is unreadable; `fire` sits beside `run_script_hook`, and `test_hook_events_kas_triggers` reads its source through the object |
 | `hook_manager` | `HookManager`: the message hooks, the tool gate's two entry points (`judge`, which walks `GATE_TIERS`, and `on_tool_call`, its keyword form) under `_fail_closed_on_gate_crash`, the `hooks` config subscription and its SEL-audited approval-set diff, and the effective deny set for callers outside the gate |
 
 A `hook.create` card shows the agent's required `does` sentence as its Does row
@@ -11782,6 +11806,9 @@ stores, so the next read opens the new folder. The default and named stores are 
 keyed by `workspaces` and stay open.
 The rest is composed from `src/kiro_crew/context_assembly/`, and every name stays
 importable from `kiro_crew.context`:
+
+The OpenAI-compatible route uses the marker reader to scrub its own caller-supplied
+fences in raw and normalized text before it assembles the prompt.
 
 | Owner | Responsibility; new work of this kind goes here |
 |---|---|
