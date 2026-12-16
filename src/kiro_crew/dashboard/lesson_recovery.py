@@ -69,9 +69,7 @@ async def recovered_turn_owner(state: Any, request: web.Request, key: str) -> st
         if not isinstance(proof, _OwnerProof) or proof.key != key:
             return None
         current = provider_session_token(provider)
-        if not current or not hmac.compare_digest(
-            token.encode("utf-8"), current.encode("utf-8")
-        ):
+        if not current or not hmac.compare_digest(token.encode("utf-8"), current.encode("utf-8")):
             return None
         if not hmac.compare_digest(token.encode("utf-8"), proof.token.encode("utf-8")):
             return None
